@@ -73,4 +73,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app.apk Duelora-Play.apk
-          gh release create "$GITHUB_REF_NAME" Duelora-Play.apk duelora-project.zip --title "Duelora Play ${GITHUB_REF_NAME#duelora-v}" --notes "Arte para las 177 criaturas de ARK, 36 personajes urbanos originales y 36 Guardianes del Prisma. Variantes simbólicas para Multiverso, filtros y progreso por temporada."
+          gh release create "$GITHUB_REF_NAME" Duelora-Play.apk duelora-project.zip --title "Duelora Play ${GITHUB_REF_NAME#duelora-v}" --notes "Cartas más grandes en combate, mano sin solapamientos y visor para consultar poderes y elegir antes de lanzar."

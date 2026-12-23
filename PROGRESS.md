@@ -65,3 +65,6 @@ Las 493 cartas de ARK corresponden a 177 nombres con arte propio por nombre. Los
 
 ## 0.10.0 · Guardianes del Prisma
 Se integran las novedades de 0.9.0. Las 36 ilustraciones originales de T10 tienen sus propias cartas y también se combinan con efectos, emblemas y colores para 10.352 ediciones simbólicas de Multiverso. El mapa de ediciones es persistente por ID. No son retratos de los personajes nombrados. Filtros de rareza y favoritas, progreso individual por temporada, navegación entre fichas de la página y un guardián incluido en la recompensa diaria. Pendiente probar la actualización en dispositivos reales.
+
+## 0.11.0 · Mesa de combate
+Mano en dos filas en móviles verticales y una en horizontal con espacio suficiente. Se puede ampliar la mano, seleccionar desde la ficha sin enviar la jugada y consultar las cartas reveladas. El gesto de lanzamiento se conserva. Pasaron 13 pruebas del cliente y 16 de importación. Se midió en Chromium con una mano de prueba en 320×535, 360×640, 412×820 y 740×360. Pendiente comprobar WebView y Safari en dispositivos físicos.

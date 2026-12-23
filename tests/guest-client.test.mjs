@@ -162,6 +162,10 @@ test("card duel sends draw and throw intents, and shows cards only at reveal", (
   assert.equal(elements.get("myCard").children[1].textContent, "Personaje");
   assert.equal(elements.get("throwButton").disabled, false);
 
+  elements.get("zoomBattle").dispatch("click");
+  assert.ok(elements.get("chooseFace").classes.has("hidden"));
+  assert.equal(elements.get("fullCard").children[1].textContent,"Personaje");
+  elements.get("closeViewer").dispatch("click");
   elements.get("throwButton").dispatch("click");
   assert.deepEqual(socket.sent.at(-1), { type: "throw", seq: 5 });
   game.thrown = [true, false];
@@ -176,6 +180,10 @@ test("card duel sends draw and throw intents, and shows cards only at reveal", (
   assert.equal(elements.get("revealedCards").children.length, 2);
   assert.match(elements.get("revealedCards").children[0].children[5].textContent,
     /Puntuación del duelo: 500 · puntos: 100/);
+  elements.get("revealedCards").children[1].children.at(-1).dispatch("click");
+  assert.equal(elements.get("fullCard").children[1].textContent,"Rival");
+  elements.get("nextFace").dispatch("click");
+  assert.equal(elements.get("fullCard").children[1].textContent,"Personaje");
 });
 
 test("collection view requests a bounded page and renders server-owned profile data", () => {
@@ -316,6 +324,15 @@ test("private hand allows a single swipe with match, round and slot, never clien
   assert.equal(e.get("fan").children.length,0);
   ws.receive({type:"private_hand",match:8,round:2,cards,played:-1});
   assert.equal(e.get("fan").children.length,5);
+  assert.ok(e.get("arenaRoot").classes.has("combat"));
+  e.get("zoomBattle").dispatch("click");
+  assert.equal(e.get("fullCard").children[1].textContent,"Carta 0");
+  e.get("prevFace").dispatch("click");
+  assert.equal(e.get("fullCard").children[1].textContent,"Carta 4");
+  e.get("chooseFace").dispatch("click");
+  assert.match(e.get("chosen").textContent,/Carta 4/);
+  assert.ok(e.get("viewer").classes.has("hidden"));
+  assert.equal(ws.sent.filter(m=>m.type==="throw").length,0);
   const card=e.get("fan").children[3];
   card.dispatch("pointerdown",{clientY:320});
   card.dispatch("pointerup",{clientY:220});
