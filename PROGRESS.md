@@ -62,3 +62,6 @@ Temporadas activas T1 ARK (493), T2 Duelora Original (300, autorización del tit
 
 ## 0.9.0 · Fauna y ciudades
 Las 493 cartas de ARK corresponden a 177 nombres con arte propio por nombre. Los retratos y las interpretaciones de fauna o mitología cubren 403 cartas. Otras 90 muestran arte simbólico específico (36 motivos). No son imágenes oficiales ni reconstrucciones científicas. Asfalto Eléctrico y Costa Ámbar suman 36 personajes originales nuevos, independientes de GTA. Los 11.181 registros anteriores se han conservado sin cambios. Total 11.217. Superadas 16 pruebas Python y 12 del cliente. Pendiente verificar la actualización en dispositivos reales.
+
+## 0.10.0 · Guardianes del Prisma
+Se integran las novedades de 0.9.0. Las 36 ilustraciones originales de T10 tienen sus propias cartas y también se combinan con efectos, emblemas y colores para 10.352 ediciones simbólicas de Multiverso. El mapa de ediciones es persistente por ID. No son retratos de los personajes nombrados. Filtros de rareza y favoritas, progreso individual por temporada, navegación entre fichas de la página y un guardián incluido en la recompensa diaria. Pendiente probar la actualización en dispositivos reales.

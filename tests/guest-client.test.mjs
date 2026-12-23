@@ -351,3 +351,23 @@ test("illustrated filter requests portraits and displays host art in the expande
   assert.equal(card.children[0].children[0].src,"/art/heroes/0?key=ABC234");
   assert.equal(card.children[1].textContent,"Iria Kest");
 });
+
+test("Prisma editions, favorites and rarity work across the full card viewer",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Alba";e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);ws.open();
+  ws.receive({type:"welcome",id:"a"});
+  e.get("toGallery").dispatch("click");
+  e.get("collectionStatus").value="favorites";
+  e.get("rarityFilter").value="epica";e.get("rarityFilter").dispatch("change");
+  assert.equal(ws.sent.at(-1).rarity,"epica");
+  assert.equal(ws.sent.at(-1).status,"favorites");
+  const cards=[0,13823].map((edition,i)=>({id:"WQ"+i,name:"Carta "+i,edition,art:"/art/guardians/"+edition%36,attack:150,defense:100,rarity:"epica",owned:true,favorite:true}));
+  ws.receive({type:"collection_page",total:2,offset:0,cards});
+  e.get("collectionList").children[0].children[0].dispatch("click");
+  assert.match(e.get("fullCard").children[5].textContent,/00001/);
+  e.get("nextFace").dispatch("click");
+  assert.match(e.get("fullCard").children[5].textContent,/13824/);
+  e.get("prevFace").dispatch("click");
+  assert.equal(e.get("fullCard").children[1].textContent,"Carta 0");
+});

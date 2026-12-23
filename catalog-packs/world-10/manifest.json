@@ -1,0 +1,13 @@
+{
+  "id": "world-10",
+  "name": "T10 · Guardianes del Prisma",
+  "category": "Fantasía",
+  "season": 10,
+  "enabled": true,
+  "offline": true,
+  "version": 1,
+  "count": 36,
+  "source": "Duelora",
+  "metadata_license": "MIT",
+  "image_license": "Arte original de Duelora"
+}

@@ -445,7 +445,7 @@ final class LocalGameServer {
             if ("/".equals(path)) {
                 assetPath = "index.html";
                 contentType = "text/html; charset=utf-8";
-            } else if(path.matches("/art/(heroes|wild|legends|terra|ocean|myths|relics|streets)/(0|[1-9][0-9]?)")){
+            } else if(path.matches("/art/(heroes|wild|legends|terra|ocean|myths|relics|streets|guardians)/(0|[1-9][0-9]?)")){
                 byte[] image=illustration(path.substring(5));
                 if(image==null) writeHttp(out,404,"Not Found","Unknown portrait.");
                 else writeHttpBytes(out,200,"OK","image/jpeg",image);
@@ -866,11 +866,19 @@ final class LocalGameServer {
         int limit = Math.max(1, Math.min(40, request.optInt("limit", 30)));
         Map<String, CollectionStore.InventoryItem> inventory = collectionStore.inventory(client.id);
         JSONArray rows = new JSONArray();
+        JSONObject progress=new JSONObject();
+        for(String id:inventory.keySet()){
+            CardGameRules.Card c=cardsById.get(id);
+            if(c!=null) progress.put(c.pack,progress.optInt(c.pack,0)+1);
+        }
+        String rarity=request.optString("rarity","");
         int matched = 0;
         boolean hasMore = false;
         for (CardGameRules.Card card : cardsById.values()) {
             CollectionStore.InventoryItem item = inventory.get(card.id);
             boolean owned = item != null;
+            if(!rarity.isEmpty() && !rarity.equals(card.rarity)) continue;
+            if("favorites".equals(status) && (!owned || !item.favorite)) continue;
             if ("owned".equals(status) && !owned) continue;
             if ("missing".equals(status) && owned) continue;
             if ("illustrated".equals(status) && (!portraits.has(card.id) || symbolic(card.id))) continue;
@@ -893,14 +901,15 @@ final class LocalGameServer {
         }
         client.send(new JSONObject().put("type", "collection_page")
                 .put("requestId", request.optString("requestId", ""))
-                .put("total",matched).put("offset", offset).put("hasMore", hasMore).put("cards", rows)
+                .put("progress",progress).put("total",matched).put("offset", offset).put("hasMore", hasMore).put("cards", rows)
                 .put("profile", collectionStore.profile(client.id, cardsById.size())));
     }
 
     private void claimDaily(Client client) throws JSONException {
         String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         List<CardGameRules.Card> rewards = new ArrayList<>();
-        for (int i = 0; i < 3; i++) rewards.add(randomCardFromPool("*", 0));
+        rewards.add(randomCardFromPool("world-10",0));
+        for (int i = 0; i < 2; i++) rewards.add(randomCardFromPool("*", 0));
         if (!collectionStore.claimDaily(client.id, date, rewards)) {
             client.send(error("Ya reclamaste la recompensa diaria de hoy."));
             return;
@@ -1100,7 +1109,7 @@ final class LocalGameServer {
         return eligible.get(random.nextInt(eligible.size()));
     }
 
-    private JSONObject portraits;
+    private JSONObject portraits,editions;
     private final Map<String,byte[]> artCache=new HashMap<>();
     private android.graphics.Bitmap sheet;
     private String currentSheet="";
@@ -1148,6 +1157,7 @@ final class LocalGameServer {
     }
 
     private void loadCards() throws IOException, JSONException {
+        editions=new JSONObject(new String(readAsset("illustrations/editions.json",512*1024),StandardCharsets.UTF_8));
         portraits=new JSONObject(new String(readAsset("illustrations/index.json",128*1024),StandardCharsets.UTF_8));
         byte[] catalogBytes = readAsset("cards/catalog/cards.json", 16 * 1024 * 1024);
         byte[] rarityBytes = readAsset("cards/catalog/rarities.json", 64 * 1024);
@@ -1187,8 +1197,8 @@ final class LocalGameServer {
                     && id.equals(art.substring("assets/".length(), art.length() - 4));
             boolean textOnlyPackCard = (id.matches("WQ[1-9][0-9]*")
                     || id.matches("ARK[0-9]{4}")) && art.isEmpty();
-            boolean world=id.matches("DL[0-9]{3}") && art.matches("(heroes|streets)/[0-9]{1,2}")
-                    && art.equals(portraits.optString(id,"")) && packId.matches("world-0[4-9]");
+            boolean world=id.matches("DL[0-9]{3}") && art.matches("(heroes|streets|guardians)/[0-9]{1,2}")
+                    && art.equals(portraits.optString(id,"")) && packId.matches("world-(0[4-9]|10)");
             if ((!world && !originalArt && !textOnlyPackCard)
                     || !row.has("nombre") || !row.has("ataque") || !row.has("defensa")
                     || !row.has("poder") || cardsById.containsKey(id)
@@ -1300,14 +1310,15 @@ final class LocalGameServer {
     private JSONObject cardJson(CardGameRules.Card card) throws JSONException {
         boolean illustrated=portraits.has(card.id);
         boolean symbolicArt=symbolic(card.id);
-        String tile=portraits.optString(card.id,"wild/"+(30+Math.floorMod(card.id.hashCode(),6)));
+        int edition=editions.optInt(card.id,-1);
+        String tile=edition>=0?"guardians/"+(edition%36):portraits.getString(card.id);
         return new JSONObject().put("id", card.id).put("name", card.name)
                 .put("rarity", card.rarity).put("attack", card.attack)
                 .put("defense", card.defense).put("power", card.power)
-                .put("art","/art/"+tile).put("portrait",illustrated && !symbolicArt).put("symbolic",symbolicArt)
+                .put("edition",edition).put("art","/art/"+tile).put("portrait",illustrated && !symbolicArt).put("symbolic",symbolicArt)
                 .put("pack", card.pack).put("franchise", card.franchise)
                 .put("sourceUrl", card.sourceUrl).put("metadataLicense", card.metadataLicense)
-                .put("imageLicense", symbolicArt?"Arte simbólico de Duelora":illustrated?"Ilustración original de Duelora":"Paisaje simbólico de Duelora");
+                .put("imageLicense", symbolicArt?"Arte simbólico de Duelora":illustrated?"Ilustración original de Duelora":"Guardián simbólico de Duelora");
     }
 
     private void broadcastState(String notice) {

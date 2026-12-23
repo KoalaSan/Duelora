@@ -219,7 +219,19 @@
     #seasonStrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
     #seasonStrip button{min-width:0;display:flex;align-items:center;gap:7px;text-align:left;font-size:.76rem;padding:5px;line-height:1.2}
     #seasonStrip img{border-radius:8px;width:36px;height:43px;object-fit:cover}
-    #seasonStrip button:last-child{grid-column:span 2}
+    #seasonStrip button span{width:100%;overflow-wrap:anywhere}
+    #seasonStrip progress{display:block;width:100%;height:6px;accent-color:#58f8bf;margin-top:5px}
+    .sigil .crest{position:absolute;bottom:5%;right:5%;width:24%;aspect-ratio:1;display:grid;place-items:center;background:#091022d9;border:1px solid var(--metal);border-radius:50%;box-shadow:0 0 7px #02061b}
+    .sigil .crest svg,#viewer .sigil .crest svg{width:76%;height:auto}
+    .sigil .aura{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 18px #08082899}
+    .aura-0{background:linear-gradient(40deg,#36b5ff60,transparent 37%)}
+    .aura-1{background:linear-gradient(-40deg,#ff982c75,transparent 40%)}
+    .aura-2{background:radial-gradient(ellipse,transparent 44%,#df43fb80)}
+    .aura-3{background:linear-gradient(145deg,#35ffab63,transparent 40%)}
+    #viewer .card-face{touch-action:pan-y}
+    #viewer button{min-width:50px}
+    .editionNote{display:block;font-size:.78rem;color:#c2d5ee;padding:6px}
+    #seasonStrip button:last-child{box-shadow:inset 0 0 0 1px #f4cd67}
     #seasonStrip button[aria-pressed=true]{background:#533480}
     @media(min-width:570px){#seasonStrip{grid-template-columns:repeat(3,1fr)}#seasonStrip button:last-child{grid-column:auto}}
     @media(prefers-reduced-motion:no-preference){
@@ -344,15 +356,19 @@
 
     </div>
     <div id="album"><div id="seasonStrip" aria-label="Temporadas disponibles"></div>
-      <p class="help">Elige una temporada para filtrarla. Toca otra vez para ver todas. Las cartas con «Símbolo» muestran escenas u objetos. Los escudos sobre paisajes indican que no hay retrato.</p>
+      <p class="help">Elige una temporada para filtrarla. Toca otra vez para ver todas. Las cartas con «Símbolo» muestran escenas u objetos. En Multiverso, cada guardián representa una carta con arte simbólico de Duelora.</p>
       <div class="collection-toolbar">
       <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
       <select id="collectionStatus" aria-label="Filtrar posesión">
         <option value="owned">Mis cartas</option>
-        <option value="missing">Pendientes</option>
+        <option value="missing">Pendientes</option><option value="favorites">Favoritas</option>
         <option value="all">Todas</option>
         <option value="illustrated">Solo con retrato</option>
         <option value="symbolic">Arte simbólico de ARK</option>
+      </select>
+      <select id="rarityFilter" aria-label="Filtrar por rareza">
+        <option value="">Todas las rarezas</option><option value="comun">Común</option><option value="poco_comun">Inusual</option>
+        <option value="rara">Rara</option><option value="epica">Épica</option><option value="legendaria">Legendaria</option><option value="mitica">Mítica</option>
       </select>
       <select id="collectionPack" aria-label="Filtrar temporada">
         <option value="">Todas las temporadas</option>
@@ -371,7 +387,7 @@
   </section>
 </main>
 <div class="hidden" id="viewer" role="dialog" aria-modal="true" aria-label="Detalle de la carta">
-  <button id="closeViewer">Cerrar ficha</button>
+  <button id="prevFace" aria-label="Carta anterior">‹</button> <button id="closeViewer">Cerrar ficha</button> <button id="nextFace" aria-label="Carta siguiente">›</button>
   <div id="fullCard" class="card-face"></div>
 </div>
 <script>
@@ -415,6 +431,7 @@
     $("collectionPanel").classList.toggle("browse",page==="gallery");
     $("collectionStatus").classList.toggle("hidden",page!=="gallery");
     if(["album","gallery","decks"].includes(page)){
+      $("rarityFilter").value="";
       $("collectionStatus").value=page==="gallery"?"all":"owned";
       $("collectionSearch").value="";
       $("collectionPack").value="";
@@ -512,6 +529,22 @@
   function displayName(card){
     return String(card.name).split(" · ")[0];
   }
+  let faceIndex=0, touchOrigin=null;
+  function showFace(i){
+    if(!collectionPage.length) return;
+    faceIndex=(i+collectionPage.length)%collectionPage.length;
+    renderCard(collectionPage[faceIndex],$("fullCard"));
+    $("viewer").classList.remove("hidden");
+    $("viewer").scrollTop=0;
+  }
+  $("prevFace").addEventListener("click",()=>showFace(faceIndex-1));
+  $("nextFace").addEventListener("click",()=>showFace(faceIndex+1));
+  $("fullCard").addEventListener("pointerdown",e=>{touchOrigin=e.clientX;});
+  $("fullCard").addEventListener("pointercancel",()=>{touchOrigin=null;});
+  $("fullCard").addEventListener("pointerup",e=>{
+    if(touchOrigin!==null && Math.abs(e.clientX-touchOrigin)>60) showFace(faceIndex+(e.clientX<touchOrigin?1:-1));
+    touchOrigin=null;
+  });
   function rankName(card){
     return ({comun:"Común",poco_comun:"Inusual",rara:"Rara",epica:"Épica",legendaria:"Legendaria",mitica:"Mítica"})[card.rarity]||"";
   }
@@ -525,7 +558,17 @@
       image.alt=card.symbolic?"Arte simbólico de "+displayName(card):card.portrait?displayName(card):"Paisaje simbólico";
       image.loading="lazy";
       picture.appendChild(image);
-      if(!card.portrait && !card.symbolic){
+      if(Number.isInteger(card.edition) && card.edition>=0){
+        const code=card.edition;
+        image.setAttribute("style","filter:hue-rotate("+(Math.floor(code/36)%12*30)+"deg)");
+        image.alt="Guardián simbólico de Duelora";
+        picture.setAttribute("data-rank",rankName(card)+" · Prisma");
+        const aura=document.createElement("span"),crest=document.createElement("span");
+        aura.className="aura aura-"+(Math.floor(code/3456)%4);
+        crest.className="crest";
+        crest.innerHTML=art[faces[Math.floor(code/432)%8]];
+        picture.append(aura,crest);
+      }else if(!card.portrait && !card.symbolic){
         const seal=document.createElement("span");
         seal.className="seal";seal.innerHTML=sigil(card);picture.appendChild(seal);
       }else if(card.id?.startsWith("C")){
@@ -620,6 +663,7 @@
     clearTimeout(searchTimer);
     searchTimer = window.setTimeout(() => requestCollection(0), 180);
   });
+  $("rarityFilter").addEventListener("change",()=>requestCollection(0));
   $("collectionStatus").addEventListener("change", () => requestCollection(0));
   $("collectionPack").addEventListener("change", () => requestCollection(0));
   $("previousCollection").addEventListener("click", () => requestCollection(
@@ -716,6 +760,7 @@
         collectionOffset = message.offset || 0;
         collectionHasMore = Boolean(message.hasMore);
         collectionPage = message.cards || [];
+        packProgress=message.progress||{};showProgress();
         catalogTotal=message.total??collectionPage.length;
         if (message.profile) {
           profile = message.profile;
@@ -779,6 +824,18 @@
     if (message.type === "ping") message.clientTime = Date.now();
     socket.send(JSON.stringify(message));
   }
+  let packProgress={};
+  function showProgress(){
+    Array.from($("seasonStrip").children).forEach((btn,i)=>{
+      const pack=installedPacks[i],owned=packProgress[pack.id]||0;
+      const label=btn.children[1];
+      label.textContent=pack.name+" · "+owned+"/"+pack.active_count;
+      const bar=document.createElement("progress");
+      bar.max=pack.active_count; bar.value=owned;
+      bar.setAttribute("aria-label","Cartas de "+pack.name);
+      label.appendChild(bar);
+    });
+  }
   async function loadLocalCatalog() {
     const key = new URLSearchParams(location.search).get("key") || "";
     try {
@@ -798,7 +855,7 @@
         shop.value=pack.id;shop.textContent=option.textContent;
         $("shopSeason").appendChild(shop);
         const season=document.createElement("button");
-        const covers=["legends/10","legends/1","wild/32","heroes/0","heroes/6","heroes/12","heroes/18","heroes/24","heroes/30"];
+        const covers=["legends/10","legends/1","guardians/13","heroes/0","heroes/6","heroes/12","heroes/18","heroes/24","heroes/30","guardians/26"];
         const cover=document.createElement("img");
         cover.src="/art/"+(covers[pack.season-1]||"wild/32")+"?key="+encodeURIComponent(key);
         cover.alt="";
@@ -811,7 +868,7 @@
         });
         $("seasonStrip").appendChild(season);
       });
-      renderPackList("");
+      showProgress();renderPackList("");
       const rarityResponse = await fetch("/rarities.json?key=" + encodeURIComponent(key));
       if (rarityResponse.ok) {
         const rarities = await rarityResponse.json();
@@ -870,7 +927,7 @@
     $("collectionError").textContent = "";
     send({type: "collection_page", query: String($("collectionSearch").value || "").trim(),
       pack: $("collectionPack").value || "", status: $("collectionStatus").value || "owned",
-      offset: collectionOffset, limit: 30});
+      ...($("rarityFilter").value?{rarity:$("rarityFilter").value}:{}),offset: collectionOffset, limit: 30});
   }
   function renderPackList(query) {
     const list = $("packList");
@@ -907,7 +964,7 @@
       ? "Logros: " + badges.join(" · ") : "Logros: juega y amplía tu colección para desbloquearlos.";
     const claimed = profile.dailyAvailable === false;
     $("claimDaily").disabled = claimed;
-    $("claimDaily").textContent = claimed ? "Recompensa diaria reclamada" : "Recompensa diaria";
+    $("claimDaily").textContent = claimed ? "Recompensa diaria reclamada" : "Recompensa diaria · Incluye un guardián";
   }
   function renderCollection() {
     const list = $("collectionList");
@@ -957,7 +1014,7 @@
       }
       if(page!=="decks"){
         const inspect=()=>{
-          renderCard(card,$("fullCard"));
+          showFace(collectionPage.indexOf(card));
           $("viewer").classList.remove("hidden");
           $("closeViewer").focus();
         };
@@ -1286,6 +1343,12 @@
     disclaimer.textContent=(card.id||"")+(card.obtainedAt?" · Obtenida el "+new Date(card.obtainedAt).toLocaleDateString():"")+
       (card.variant && card.variant!=="normal"?" · "+card.variant:"");
     target.append(name, stats, license, disclaimer);
+    if(card.edition>=0 && target===$("fullCard")){
+      const note=document.createElement("span");
+      note.className="editionNote";
+      note.textContent="Prisma "+String(card.edition+1).padStart(5,"0")+" · Guardián simbólico de Duelora. No es el retrato del personaje.";
+      target.appendChild(note);
+    }
     target.classList.remove("hidden");
   }
   function showReveal(message) {
