@@ -15,7 +15,7 @@ Ktor and Java-WebSocket are maintained, permissively licensed options for a conv
 
 ## Network and lifecycle
 
-The server listens on port 8080 and falls back to an OS-assigned port if occupied. Guest devices use the displayed IPv4 address and random room key. Internet access, accounts, remote servers, and port forwarding are not required. The server is closed when its host activity is destroyed or the host taps **Cerrar sala**; Android may also terminate the process under memory pressure.
+The host requires a private IPv4 address on Wi-Fi/hotspot and binds only to that interface address (not every device interface). It listens on port 8080 and falls back to an OS-assigned port on the same address if occupied. Guest devices use the displayed IPv4 address and random room key. Internet access, accounts, remote servers, and port forwarding are not required. The server is closed when its host activity is destroyed or the host taps **Cerrar sala**; Android may also terminate the process under memory pressure.
 
 The server is plain HTTP on a trusted LAN. The room key reduces accidental room entry, not eavesdropping or hostile access from the same network. The current version has no TLS, network-interface allowlist, service discovery, or per-player moderator tools.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+- Restrict fallback interface selection to private IPv4 addresses.
+
+## 0.1.2
+- Bind the room server only to the selected private local IPv4 interface.
+
 ## 0.1.1
 - Added automated guest-client behavior and offline-resource checks.
 - Added GitHub Actions packaging and stable-key release configuration.

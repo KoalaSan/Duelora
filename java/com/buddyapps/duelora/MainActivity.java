@@ -17,6 +17,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.util.Collections;
 
@@ -142,20 +143,21 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
             status.setText("La sala se ha cerrado.");
             return;
         }
+        String ip = findLocalIpv4();
+        if (ip == null) {
+            status.setText("Conecta este teléfono a una Wi-Fi o activa un punto de acceso "
+                    + "para alojar la sala.");
+            return;
+        }
         try {
-            server = new LocalGameServer(getAssets(), this);
+            server = new LocalGameServer(getAssets(), this, InetAddress.getByName(ip));
             server.start();
-            String ip = findLocalIpv4();
-            String invite = ip == null ? "" : "http://" + ip + ":" + server.getPort()
+            String invite = "http://" + ip + ":" + server.getPort()
                     + "/?key=" + server.getRoomKey();
             hostButton.setText("Cerrar sala");
-            address.setText(ip == null
-                    ? "No se detectó una dirección IPv4 local."
-                    : invite);
+            address.setText(invite);
             roomCode.setText("Código de sala: " + server.getRoomKey());
-            status.setText(ip == null
-                    ? "Servidor activo; revisa que la Wi-Fi esté conectada."
-                    : "Sala activa · Comparte el enlace con tus invitados.");
+            status.setText("Sala activa · Comparte el enlace con tus invitados.");
             Toast.makeText(this, "Servidor local iniciado", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             server = null;
@@ -183,7 +185,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                 }
                 for (java.net.InetAddress address : Collections.list(network.getInetAddresses())) {
                     if (address instanceof Inet4Address && !address.isLoopbackAddress()
-                            && !address.isLinkLocalAddress()) {
+                            && !address.isLinkLocalAddress() && address.isSiteLocalAddress()) {
                         String name = network.getName().toLowerCase();
                         if (name.startsWith("wlan") || name.startsWith("ap")
                                 || name.startsWith("swlan")) {
@@ -198,7 +200,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                 }
                 for (java.net.InetAddress address : Collections.list(network.getInetAddresses())) {
                     if (address instanceof Inet4Address && !address.isLoopbackAddress()
-                            && !address.isLinkLocalAddress()) {
+                            && !address.isLinkLocalAddress() && address.isSiteLocalAddress()) {
                         return address.getHostAddress();
                     }
                 }

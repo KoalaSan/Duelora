@@ -14,6 +14,8 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.BindException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -35,6 +37,7 @@ final class LocalGameServer {
     private static final int MAX_MESSAGE_BYTES = 4096;
     private final AssetManager assets;
     private final Listener listener;
+    private final InetAddress bindAddress;
     private final Object roomLock = new Object();
     private final Map<String, Player> players = new LinkedHashMap<>();
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -52,16 +55,18 @@ final class LocalGameServer {
     private String winnerId;
     private int round;
 
-    LocalGameServer(AssetManager assets, Listener listener) {
+    LocalGameServer(AssetManager assets, Listener listener, InetAddress bindAddress) {
         this.assets = assets;
         this.listener = listener;
+        this.bindAddress = bindAddress;
     }
 
     void start() throws IOException {
+        serverSocket = new ServerSocket();
         try {
-            serverSocket = new ServerSocket(8080, 32);
+            serverSocket.bind(new InetSocketAddress(bindAddress, 8080), 32);
         } catch (BindException occupied) {
-            serverSocket = new ServerSocket(0, 32);
+            serverSocket.bind(new InetSocketAddress(bindAddress, 0), 32);
         }
         port = serverSocket.getLocalPort();
         running.set(true);
