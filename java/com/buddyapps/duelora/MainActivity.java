@@ -446,7 +446,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         gameCard.addView(gamePicker);
         Spinner packPicker = new Spinner(this);
         ArrayList<String> packLabels = new ArrayList<>();
-        packLabels.add("Todos los paquetes · " + catalogCardCount() + " cartas");
+        packLabels.add("Todas las temporadas · " + catalogCardCount() + " cartas");
         for (PackOption pack : packOptions) {
             packLabels.add(pack.name + " · " + pack.count);
         }
@@ -546,8 +546,8 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                 "Dos jugadores · turnos alternos · el servidor valida cada movimiento.",
                 "Dos jugadores · elección simultánea · el servidor valida el resultado.",
                 "Roba una carta aleatoria, lánzala y activa su poder.",
-                "Cada jugador debe seleccionar un mazo de cartas que posea en su colección.",
-                "Cartas al azar. Consigue tres victorias antes que tu rival. Los empates no dan coronas."
+                "Equipa un mazo y lanza una de tus cinco cartas por ronda. Conservas las otras cuatro.",
+                "Elige entre cinco cartas. Consigue tres victorias antes que tu rival. Los empates no dan coronas."
         };
         selectedGame = games[position];
         refreshTitle();

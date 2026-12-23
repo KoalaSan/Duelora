@@ -2,7 +2,7 @@ Duelora contains no vendored third-party runtime libraries, fonts, external API 
 
 The Android app is built against the Android SDK/framework supplied by the build environment. Android is not bundled as a third-party library in this repository.
 
-The user-supplied `Duelora_Multiverse.zip` contributed an original-fantasy card dataset and SVG art according to its README. That archive included no separate license file or explicit redistribution grant. Those card/data assets are marked `license-unverified`, retained locally in the gitignored `expansion-source/unverified-supplied-pack/`, and excluded from the installable catalog and APK assets. The project MIT license does not apply to them.
+The 300 Duelora Original fantasy cards and SVGs from Duelora_Multiverse.zip are included in this repository and APK with express authorization from the user who confirmed holding the rights. The MIT license does not apply to these assets.
 
 The optional Wikidata importer uses only structured item labels/IDs/work metadata (CC0-1.0), stores source QIDs and URLs, and does not fetch pictures. Wikimedia Commons image licenses and attribution must be verified individually before adding any character depiction.
 

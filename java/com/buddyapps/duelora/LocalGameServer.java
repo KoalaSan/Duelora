@@ -91,6 +91,9 @@ final class LocalGameServer {
     private int[] board = new int[9];
     private int[] rpsChoices = {-1, -1};
     private CardGameRules.Card[] roundCards = new CardGameRules.Card[2];
+    private final CardGameRules.Hand[] hands={new CardGameRules.Hand(),new CardGameRules.Hand()};
+    private final int[] playedSlot={-1,-1};
+    private boolean handMode(){return crownMode() || "cards-deck".equals(gameType);}
     private boolean[] hasDrawn = new boolean[2];
     private boolean[] hasThrown = new boolean[2];
     private boolean roundComplete;
@@ -209,6 +212,7 @@ final class LocalGameServer {
                     battleDecks.get(1).clear();
                 }
                 gamePlayers = new String[]{first.id, second.id};
+                for(int i=0;i<2;i++) hands[i].reset(battleDecks.get(i));
                 matchNumber++;
                 crowns=new int[2];
                 gameType = requestedType;
@@ -235,12 +239,23 @@ final class LocalGameServer {
             winnerId = null;
             turnId = "ttt".equals(gameType)
                     ? gamePlayers[random.nextBoolean() ? 0 : 1] : null;
+            if(handMode()){
+                for(int i=0;i<2;i++){
+                    playedSlot[i]=-1;
+                    if(crownMode()){
+                        while(hands[i].held.size()<5) hands[i].held.add(randomCard());
+                    }else hands[i].refill(random);
+                    hasDrawn[i]=true;
+                }
+            }
             if(practice()){
                 if("ttt".equals(gameType)) turnId=ownerId;
                 if("rps".equals(gameType)) rpsChoices[1]=random.nextInt(3);
                 if(isCardGame()){
-                    roundCards[1]="cards-deck".equals(gameType)
-                        ? battleDecks.get(1).get((round-1)%battleDecks.get(1).size()) : randomCard();
+                    if(handMode()){
+                        playedSlot[1]=random.nextInt(hands[1].held.size());
+                        roundCards[1]=hands[1].play(playedSlot[1]);
+                    }else roundCards[1]=randomCard();
                     hasDrawn[1]=hasThrown[1]=true;
                 }
             }
@@ -255,7 +270,8 @@ final class LocalGameServer {
             } else {
                 notice = "Ronda " + round + " de " + roundsPerMatch + ". Sacad una carta.";
             }
-            broadcastState(notice);
+            broadcastState(handMode()?"Elige una de tus cinco cartas y lánzala.":notice);
+            if(handMode()) for(int i=0;i<2;i++) sendHand(players.get(gamePlayers[i]).connection,i);
         }
     }
 
@@ -526,7 +542,7 @@ final class LocalGameServer {
                 } else if ("draw".equals(type)) {
                     drawCard(client);
                 } else if ("throw".equals(type)) {
-                    throwCard(client);
+                    throwCard(client,message);
                 } else if ("collection_page".equals(type)) {
                     sendCollectionPage(client, message);
                 } else if ("claim_daily".equals(type)) {
@@ -617,17 +633,18 @@ final class LocalGameServer {
                 .put("decks", collectionStore.decks(player.id))
                 .put("selected", selectedDecks.get(player.id)));
         int index = gamePlayerIndex(player.id);
+        if (paused && isGamePlayer(player.id)) {
+            paused = !gamePlayerOnline();
+        }
+        broadcastState(player.name + " se ha unido.");
         if (isCardGame() && index >= 0 && hasDrawn[index] && !roundComplete) {
-            client.send(new JSONObject().put("type", "private_card")
+            if(handMode()) sendHand(client,index);
+            else client.send(new JSONObject().put("type", "private_card")
                     .put("round", round).put("card", cardJson(roundCards[index])));
         }
         if (isCardGame() && index >= 0 && roundComplete && lastCardResult != null) {
             sendReveal(client);
         }
-        if (paused && isGamePlayer(player.id)) {
-            paused = !gamePlayerOnline();
-        }
-        broadcastState(player.name + " se ha unido.");
         notifyRoom(player.name + " se ha unido a la sala.");
     }
 
@@ -695,12 +712,24 @@ final class LocalGameServer {
         }
     }
 
+    private void sendHand(Client client,int index){
+        if(client==null) return;
+        try{
+            JSONArray cards=new JSONArray();
+            for(CardGameRules.Card card:hands[index].held) cards.put(cardJson(card));
+
+            client.send(new JSONObject().put("type","private_hand").put("cards",cards)
+                .put("round",round).put("match",matchNumber).put("played",playedSlot[index]));
+        }catch(JSONException e){Log.e("DueloraServer","Unable to encode player hand",e);}
+    }
+
     private void drawCard(Client client) throws JSONException {
         int index = gamePlayerIndex(client.id);
         if (!isCardGame() || !gameStarted || gameOver || paused || index < 0) {
             client.send(error("No puedes sacar una carta ahora."));
             return;
         }
+        if(handMode()){ sendHand(client,index); return; }
         if (hasDrawn[index]) {
             client.send(new JSONObject().put("type", "private_card")
                     .put("round", round).put("card", cardJson(roundCards[index])));
@@ -715,12 +744,21 @@ final class LocalGameServer {
         broadcastState(playerName(client.id) + " ha sacado su carta.");
     }
 
-    private void throwCard(Client client) throws JSONException {
+    private void throwCard(Client client,JSONObject request) throws JSONException {
         int index = gamePlayerIndex(client.id);
         if (!isCardGame() || !gameStarted || gameOver || paused
                 || index < 0 || !hasDrawn[index] || hasThrown[index]) {
             client.send(error("Primero saca tu carta y lánzala una sola vez."));
             return;
+        }
+        if(handMode()){
+            int slot=request.optInt("slot",-1);
+            if(request.optInt("round",-1)!=round || request.optInt("match",-1)!=matchNumber
+                    || slot<0 || slot>=hands[index].held.size()){
+                client.send(error("La mano ha cambiado. Selecciona de nuevo."));return;
+            }
+            playedSlot[index]=slot;
+            roundCards[index]=hands[index].play(slot);
         }
         hasThrown[index] = true;
         if (!hasThrown[0] || !hasThrown[1]) {
@@ -1263,6 +1301,7 @@ final class LocalGameServer {
             game.put("rounds", crownMode()?0:roundsPerMatch);
             if(crownMode()) game.put("crowns",new JSONArray(crowns));
             game.put("roundComplete", roundComplete);
+            game.put("handMode",handMode());
             game.put("drawn", new JSONArray(hasDrawn));
             game.put("thrown", new JSONArray(hasThrown));
             if (roundComplete && "rps".equals(gameType)) {

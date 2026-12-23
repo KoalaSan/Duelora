@@ -16,7 +16,7 @@ class ActiveCatalogTest(unittest.TestCase):
         for card in cards:
             by_source.setdefault(card["source"], []).append(card)
 
-        self.assertEqual(len(cards), 10_845)
+        self.assertEqual(len(cards), 11_145)
         self.assertEqual(len(source_ids), len(cards))
         self.assertEqual(len(by_source["wikidata"]), 10_352)
         self.assertEqual(len(by_source["ark-wiki.gg"]), 493)
@@ -24,10 +24,14 @@ class ActiveCatalogTest(unittest.TestCase):
                             for card in by_source["wikidata"]))
         self.assertTrue(all(card["metadata_license"] == "CC-BY-NC-SA-4.0"
                             for card in by_source["ark-wiki.gg"]))
-        self.assertTrue(all(not card.get("image") and not card.get("arte") for card in cards))
+        self.assertTrue(all(not card.get("image") and not card.get("arte") for card in cards if card["source"]!="duelora-original"))
+        self.assertEqual(len(by_source["duelora-original"]),300)
+        self.assertEqual([pack["season"] for pack in packs],[1,2,3])
+        for card in by_source["duelora-original"]:
+            self.assertTrue((CATALOG.parent/(card["id"]+".svg")).is_file())
         self.assertEqual(sum(pack["active_count"] for pack in packs), len(cards))
         self.assertEqual({pack["id"] for pack in packs},
-                         {"multiverso-wikidata", "ark-creatures"})
+                         {"multiverso-wikidata", "ark-creatures","duelora-original-fantasy"})
 
 
 if __name__ == "__main__":

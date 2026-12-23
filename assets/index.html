@@ -140,6 +140,42 @@
     #feedback:empty {display:none}
     #startBattle,#equip,#quick {width:100%;margin:6px 0}
     @media(prefers-reduced-motion:no-preference){.card-face{animation:deal .35s ease-out} @keyframes deal{from{transform:perspective(600px) rotateY(80deg) scale(.8)}}}
+    #tabletop{padding:10px 0 18px;border:2px solid #cba967;border-radius:26px;background:radial-gradient(ellipse at center,#176a77,#082439);box-shadow:inset 0 0 0 5px #071a3180;overflow:hidden;text-align:center}
+    #backs{display:flex;justify-content:center;gap:3px;margin:6px auto}
+    #backs i{width:24px;height:34px;background:repeating-linear-gradient(45deg,#4b3797 0 3px,#342776 3px 6px);border:2px solid #e6bc6c;border-radius:5px;box-shadow:0 3px 3px #0005}
+    #backs.played i:last-child{transform:translateY(12px) rotate(15deg);border-color:#69f7ff}
+    #chosen{min-height:64px;display:grid;align-content:center;font-size:.86rem;color:#ffe7a4;padding:8px;font-weight:750}
+    #fan{display:flex;justify-content:center;align-items:end;min-height:145px;margin:4px auto 16px;padding:0 3%}
+    #fan .playing{width:21%;flex:none;padding:4px 2px;min-width:0;height:clamp(110px,29vw,154px);background:linear-gradient(155deg,#403992,#0b1638);border:2px solid #75c9ff;border-radius:9px;transform:translateY(var(--drop)) rotate(var(--tilt));box-shadow:0 5px 7px #0007;touch-action:pan-x;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;font-size:clamp(.61rem,2.4vw,.84rem)}
+    #fan .playing+.playing{margin-left:-1.6%}
+    #fan .rarity-legendaria,#fan .rarity-mitica{border-color:#ffca44;background:linear-gradient(#8b4236,#301834)}
+    #fan .rarity-epica{border-color:#fe8dff}
+    #fan .playing[aria-pressed=true]{transform:translateY(-13px) scale(1.09);border-color:#fff68b;box-shadow:0 0 14px #ffe243a1;z-index:2}
+    .playing span:not(.sigil){overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .playing strong{font-size:clamp(.56rem,2.3vw,.78rem);color:#ffe997;white-space:nowrap}
+    .playing .sigil{margin:0}
+    .playing .sigil svg,.playing .sigil img{width:32px;height:38px;object-fit:contain}
+    .collection-row .sigil img{width:min(100%,108px)}
+    #revealedCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    #revealedCards .card-face{margin:10px 0;padding:9px 5px;min-width:0;font-size:.83rem}
+    #revealedCards .card-face>small:not(.sigil),#myCard>small:not(.sigil){display:none}
+    #revealedCards .victor{border-color:#ffe867;box-shadow:0 0 18px #ffcf5288}
+    #revealedCards img{max-width:90%}
+    #cardsControls .game-actions{margin-top:12px}
+    #seasonStrip{display:flex;overflow:auto;gap:8px;padding:4px 0}
+    #seasonStrip button{min-width:125px;background:linear-gradient(135deg,#196079,#132a50);border:1px solid #5495ac;font-size:.85rem}
+    #seasonStrip button:nth-child(2){background:linear-gradient(135deg,#713f9d,#2e2664)}
+    #seasonStrip button:nth-child(3){background:linear-gradient(135deg,#994632,#38194e)}
+    #seasonStrip button[aria-pressed=true]{border:2px solid #ffdc72}
+    @media(prefers-reduced-motion:no-preference){
+      .playing{animation:dealIn .32s ease-out var(--delay) backwards;transition:transform .19s}
+      @keyframes dealIn{from{transform:translate(100%,130px) rotate(32deg);opacity:0}}
+
+      #revealedCards .card-face{animation:flipIn .52s .26s backwards}
+      #revealedCards .victor{animation:flipIn .52s .26s backwards,pulseWin .55s .8s}
+      @keyframes flipIn{from{opacity:0;transform:perspective(500px) rotateY(100deg) translateY(-30px)}}
+      @keyframes pulseWin{50%{transform:scale(1.05);filter:brightness(1.5)}}
+    }
   </style>
 </head>
 <body>
@@ -190,6 +226,10 @@
       </div>
     </div>
     <div class="hidden" id="cardsControls">
+      <div id="tabletop" class="hidden">
+        <div id="backs" aria-label="Mano del rival"><i></i><i></i><i></i><i></i><i></i></div>
+        <div id="chosen" aria-live="polite"></div><div id="fan"></div>
+      </div>
       <div class="card-face hidden" id="myCard"></div>
       <div class="revealed-grid hidden" id="revealedCards"></div>
       <div class="game-actions">
@@ -209,7 +249,8 @@
       <div class="profile-stat"><strong id="profileXp">0 XP</strong><small>Experiencia</small></div>
       <div class="profile-stat"><strong id="profileMatches">0 · 0</strong><small>Partidas · victorias</small></div>
     </div>
-    <div id="shop"><div class="collection-actions">
+    <div id="shop"><label for="shopSeason">Temporada del sobre</label>
+      <select id="shopSeason" class="modeSelect"><option value="*">Todas las temporadas</option></select><div class="collection-actions">
       <button type="button" id="claimDaily">Recompensa diaria</button>
         <select id="packCount" aria-label="Cantidad de sobres">
           <option value="1">1 sobre</option><option value="5">5 sobres</option>
@@ -252,15 +293,17 @@
       <label class="pack-row" for="importDeckFile">Importar mazo JSON<input type="file" id="importDeckFile" accept="application/json,.json"></label>
 
     </div>
-    <div id="album"><div class="collection-toolbar">
+    <div id="album"><div id="seasonStrip" aria-label="Temporadas disponibles"></div>
+      <p class="help">En planificación · T4 GTA V y T5 GTA VI. Sin cartas disponibles todavía.</p>
+      <div class="collection-toolbar">
       <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
       <select id="collectionStatus" aria-label="Filtrar posesión">
         <option value="owned">Mis cartas</option>
         <option value="missing">Pendientes</option>
         <option value="all">Todas</option>
       </select>
-      <select id="collectionPack" aria-label="Filtrar franquicia">
-        <option value="">Todas las franquicias</option>
+      <select id="collectionPack" aria-label="Filtrar temporada">
+        <option value="">Todas las temporadas</option>
       </select>
     </div>
     <div id="catalogCount" aria-live="polite"></div>
@@ -413,10 +456,91 @@
     button.addEventListener("click", () => send({type: "choice", choice: Number(button.dataset.choice)}));
   });
   $("drawButton").addEventListener("click", () => send({type: "draw"}));
-  $("throwButton").addEventListener("click", () => send({type: "throw"}));
+  let hand=[], selectedSlot=-1, sentSlot=-1;
+  function miniature(card){
+    const picture=document.createElement("span");
+    picture.className="sigil";
+    if(card.art){
+      const image=document.createElement("img");
+      image.src=card.art+"?key="+encodeURIComponent(new URLSearchParams(location.search).get("key")||"");
+      image.alt=card.name;
+      picture.appendChild(image);
+    }else picture.innerHTML=sigil(card);
+    return picture;
+  }
+  function selectSlot(i){
+    const game=state?.game;
+    if(!game?.handMode || game.roundComplete || game.paused || sentSlot>=0 || !hand[i]) return;
+    selectedSlot=i;
+    privateCard=hand[i];
+    Array.from($("fan").children).forEach((btn,n)=>btn.setAttribute("aria-pressed",String(n===i)));
+    $("chosen").textContent=privateCard.name+" · Ataque "+privateCard.attack+" · Defensa "+privateCard.defense+" · "+privateCard.power;
+    $("throwButton").disabled=!!game.paused;
+  }
+  function deal(message){
+    const game=state?.game;
+    if(!game?.handMode || game.roundComplete || message.match!==game.match || message.round!==game.round) return;
+    hand=message.cards;
+    selectedSlot=-1;
+    sentSlot=message.played??-1;
+    $("fan").replaceChildren();
+    $("chosen").textContent=sentSlot>=0?"Carta lanzada · Esperando al rival":"Elige una carta y deslízala hacia arriba o pulsa Lanzar";
+    hand.forEach((card,i)=>{
+      const btn=document.createElement("button"), name=document.createElement("span"), stats=document.createElement("strong");
+      btn.className="playing rarity-"+card.rarity;
+      const offset=i-(hand.length-1)/2;
+      btn.setAttribute("style","--tilt:"+(offset*6)+"deg;--drop:"+(offset*offset*4)+"px;--delay:"+(i*45)+"ms");
+      name.textContent=card.name;
+      stats.textContent=card.attack+" / "+card.defense;
+      btn.setAttribute("aria-label",card.name+", ataque "+card.attack+", defensa "+card.defense+", "+card.power);
+      btn.append(miniature(card),name,stats);
+      btn.disabled=sentSlot>=0;
+      btn.addEventListener("click",()=>selectSlot(i));
+      let startY;
+      btn.addEventListener("pointerdown",e=>{startY=e.clientY; if(btn.setPointerCapture) btn.setPointerCapture(e.pointerId);});
+      btn.addEventListener("pointercancel",()=>{startY=undefined;});
+      btn.addEventListener("pointerup",e=>{
+        if(startY-e.clientY>50){selectSlot(i);launchCard();}
+        startY=undefined;
+      });
+      $("fan").appendChild(btn);
+    });
+  }
+  function toss(element){
+    if(!element.animate || !element.getBoundingClientRect || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const rect=element.getBoundingClientRect(), clone=element.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.setAttribute("aria-hidden","true");
+    clone.style.cssText="position:fixed;pointer-events:none;z-index:20;margin:0;box-sizing:border-box;overflow:hidden;padding:4px;background:#282462;border:2px solid gold;border-radius:10px;font-size:11px;left:"+rect.left+"px;top:"+rect.top+"px;width:"+rect.width+"px;height:"+rect.height+"px";
+    document.body.appendChild(clone);
+    const flight=clone.animate([
+      {transform:"translate(0,0) rotate(0)"},
+      {transform:"translate("+((window.innerWidth-rect.width)/2-rect.left)+"px,"+Math.min(-95,window.innerHeight*.29-rect.top)+"px) rotate(12deg) scale(.8)",opacity:0}
+    ],{duration:420,easing:"ease-out"});
+    flight.onfinish=flight.oncancel=()=>clone.remove();
+  }
+  function launchCard(){
+    const game=state?.game;
+    if(!game || game.paused || game.roundComplete || !privateCard || $("throwButton").disabled) return;
+    if(game.handMode){
+      if(selectedSlot<0 || sentSlot>=0) return;
+      sentSlot=selectedSlot;
+      toss($("fan").children[selectedSlot]);
+      $("fan").children[selectedSlot].classList.add("hidden");
+      $("chosen").textContent="Carta lanzada · Esperando al rival";
+      send({type:"throw",slot:selectedSlot,round:game.round,match:game.match});
+    }else{
+      toss($("myCard"));
+      $("myCard").classList.add("hidden");
+      send({type:"throw"});
+    }
+    $("throwButton").disabled=true;
+  }
+  $("throwButton").addEventListener("click",launchCard);
+
   $("claimDaily").addEventListener("click", () => send({type: "claim_daily"}));
   $("openPack").addEventListener("click", () => send({
-    type: "open_pack", pack: $("collectionPack").value || "*",
+    type: "open_pack", pack: $("shopSeason").value || "*",
     count: Number($("packCount").value || 1)
   }));
   $("packCount").addEventListener("change", () => {
@@ -503,6 +627,8 @@
       } else if (message.type === "state") {
         state = message;
         render();
+      } else if(message.type==="private_hand"){
+        deal(message);
       } else if (message.type === "private_card") {
         if (message.round >= activeRound) {
           activeRound = message.round;
@@ -601,6 +727,16 @@
         option.value = pack.id;
         option.textContent = pack.name + " · " + pack.active_count;
         packSelect.appendChild(option);
+        const shop=document.createElement("option");
+        shop.value=pack.id;shop.textContent=option.textContent;
+        $("shopSeason").appendChild(shop);
+        const season=document.createElement("button");
+        season.textContent=pack.name+" · "+pack.active_count;
+        season.addEventListener("click",()=>{
+          packSelect.value=packSelect.value===pack.id?"":pack.id;
+          requestCollection(0);
+        });
+        $("seasonStrip").appendChild(season);
       });
       renderPackList("");
       const rarityResponse = await fetch("/rarities.json?key=" + encodeURIComponent(key));
@@ -656,6 +792,7 @@
     }
   }
   function requestCollection(offset) {
+    Array.from($("seasonStrip").children).forEach((btn,i)=>btn.setAttribute("aria-pressed",String(installedPacks[i]?.id===$("collectionPack").value)));
     collectionOffset = Math.max(0, offset);
     $("collectionError").textContent = "";
     send({type: "collection_page", query: String($("collectionSearch").value || "").trim(),
@@ -715,9 +852,7 @@
         (card.owned && card.obtainedAt ? " · obtenida " +
           new Date(card.obtainedAt).toLocaleDateString() : "") +
         (card.favorite ? " · Favorita" : "");
-      const emblem=document.createElement("span");
-      emblem.className="sigil";
-      emblem.innerHTML=sigil(card);
+      const emblem=miniature(card);
       info.append(emblem,details);
       const power=document.createElement("div");
       power.className="power";
@@ -952,6 +1087,8 @@
     if ((lastMatch!==undefined && game.match!==lastMatch) || game.round !== activeRound) {
       lastMatch=game.match;
       activeRound = game.round || 0;
+      hand=[]; selectedSlot=sentSlot=-1; $("fan").replaceChildren();
+
       privateCard = null;
       $("myCard").classList.add("hidden");
       $("revealedCards").classList.add("hidden");
@@ -1026,12 +1163,18 @@
     }
     const gamePlayers = competitors;
     const myIndex = gamePlayers.findIndex(player => player.id === playerId);
+    $("tabletop").classList.toggle("hidden",!game.started||!game.handMode||!!game.roundComplete||myIndex<0);
+    $("drawButton").classList.toggle("hidden",!!game.handMode);
+    $("backs").classList.toggle("played",!!game.thrown?.[1-myIndex]);
+    if(game.handMode && game.started){
+      $("gameHelp").textContent=type==="cards-crowns"?"Elige una carta de tu mano. Gana tres rondas para vencer.":"Juega una carta. Conservas las otras cuatro y recibes una nueva cada ronda.";
+    }
     if(isCards && myIndex<0) $("drawButton").disabled=$("throwButton").disabled=true;
     if (isCards && myIndex >= 0) {
       $("drawButton").disabled = !game.started || game.over || game.paused ||
         Boolean(game.drawn && game.drawn[myIndex]);
       $("throwButton").disabled = !privateCard || !game.started || game.over || game.paused ||
-        Boolean(game.thrown && game.thrown[myIndex]);
+        Boolean(game.thrown && game.thrown[myIndex]) || Boolean(game.handMode && sentSlot>=0);
     }
     if (type === "rps" && myIndex >= 0) {
       document.querySelectorAll("[data-choice]").forEach(button => {
@@ -1095,6 +1238,7 @@
         " · puntos: " + (index === 0 ? message.firstPoints : message.secondPoints);
       const who=(state?.players||[]).find(p=>p.symbol===(index===0?"X":"O"));
       if(who) result.textContent=who.name+" · "+result.textContent;
+      if((index===0?message.firstPoints:message.secondPoints)===100) face.classList.add("victor");
       face.appendChild(result);
       host.appendChild(face);
     });

@@ -51,3 +51,8 @@ Siete pruebas automatizadas del cliente. Pendiente comprobar entrenamientos, imp
 La galería incluye todas las cartas instaladas. Mis cartas y el editor muestran las propias. Hay búsqueda, filtros, salto de página y fichas ampliadas. Los nuevos iconos vectoriales y emblemas son originales. Los emblemas no representan retratos oficiales.
 Mazos, cartas al azar y Tres coronas se eligen en Inicio. En Tres coronas vence quien gane tres rondas, con empates sin corona. El anfitrión mantiene el tanteo. Las invitaciones incluyen la dirección privada y la clave de sala. Usar Compartir invitación en el anfitrión y Pegar invitación en el otro Android, o abrir el enlace en Safari. No se requiere Internet para jugar.
 Nueve pruebas de cliente superadas en Node. Aún falta probar Android contra Android y Safari en Wi-Fi doméstico y punto de acceso reales.
+
+## 0.7.0 · Manos y temporadas
+En Mazos y Tres coronas el anfitrión mantiene cinco cartas por jugador. El mensaje privado private_hand entrega las cartas propias al repartir y reconectar. throw indica slot, match y round. Se conserva el resto de la mano y en Mazos se barajan los descartes cuando se agota el montón. El modo Al azar conserva una única carta. Lanzamiento por toque o deslizamiento, con reducción de movimiento.
+Temporadas activas T1 ARK (493), T2 Duelora Original (300, autorización del titular para el APK y el repositorio) y T3 Multiverso (10.352). Las referencias a GTA V y VI son únicamente planes, sin contenido ni sobres activos. Cada temporada tiene su propio filtro y sobres.
+11 pruebas Node y 16 Python superadas en local. Pendiente comprobar dos dispositivos físicos y la fluidez de las animaciones en Safari.

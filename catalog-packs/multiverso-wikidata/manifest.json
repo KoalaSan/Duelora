@@ -1,6 +1,6 @@
 {
   "id": "multiverso-wikidata",
-  "name": "Multiverso Wikidata",
+  "name": "T3 · Multiverso",
   "version": 1,
   "category": "fictional-character",
   "count": 10352,
@@ -10,5 +10,6 @@
   "images": "none; text-only original card frame",
   "dedupe_key": "wikidata QID; name-only deduplication is not used",
   "enabled": true,
-  "offline": true
+  "offline": true,
+  "season": 3
 }

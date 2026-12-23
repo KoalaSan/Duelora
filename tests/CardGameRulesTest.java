@@ -13,6 +13,22 @@ public final class CardGameRulesTest {
     }
 
     public static void main(String[] args) {
+        CardGameRules.Hand hand = new CardGameRules.Hand();
+        java.util.List<CardGameRules.Card> deck = new java.util.ArrayList<>();
+        for(int i=0;i<10;i++) deck.add(card("c"+i,200,40,"ninguno"));
+        hand.reset(deck);
+        java.util.Random random = new java.util.Random(37);
+        hand.refill(random);
+        equal(5,hand.held.size(),"Opening hand");
+        if(hand.play(-1)!=null || hand.play(5)!=null) throw new AssertionError("Invalid slot");
+        for(int i=0;i<25;i++){
+            java.util.List<CardGameRules.Card> before = new java.util.ArrayList<>(hand.held);
+            if(hand.play(2)!=before.remove(2)) throw new AssertionError("Wrong card played");
+            hand.refill(random);
+            equal(5,hand.held.size(),"Refilled hand");
+            if(!before.equals(hand.held.subList(0,4))) throw new AssertionError("Discarded unplayed cards");
+            equal(5,new java.util.HashSet<>(hand.held).size(),"Duplicate physical card");
+        }
         CardGameRules.Result normal = CardGameRules.resolve(
                 card("a", 300, 20, "ninguno"), card("b", 250, 40, "ninguno"), 0, 0);
         equal(260, normal.firstScore, "normal attack after defence");

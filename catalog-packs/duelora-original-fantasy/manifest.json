@@ -1,0 +1,14 @@
+{
+  "id": "duelora-original-fantasy",
+  "name": "T2 · Duelora Original",
+  "version": 1,
+  "category": "original-fantasy",
+  "count": 300,
+  "source": "User-supplied expansion archive (describes cards and SVG as original)",
+  "metadata_license": "Duelora · uso autorizado",
+  "image_license": "Duelora · uso autorizado",
+  "license_note": "Distribution in the Duelora APK and public repository authorized by the rights holder. No separate reuse license granted.",
+  "enabled": true,
+  "offline": true,
+  "season": 2
+}

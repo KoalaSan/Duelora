@@ -1,6 +1,43 @@
 package com.buddyapps.duelora;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
 final class CardGameRules {
+    static final class Hand {
+        final List<Card> held = new ArrayList<>();
+        private final List<Card> remaining = new ArrayList<>();
+        private final List<Card> discarded = new ArrayList<>();
+
+        void reset(List<Card> shuffled) {
+            held.clear();
+            remaining.clear();
+            discarded.clear();
+            remaining.addAll(shuffled);
+        }
+
+        void refill(Random random) {
+            while (held.size() < 5) {
+                if (remaining.isEmpty()) {
+                    if (discarded.isEmpty()) return;
+                    Collections.shuffle(discarded, random);
+                    remaining.addAll(discarded);
+                    discarded.clear();
+                }
+                held.add(remaining.remove(remaining.size()-1));
+            }
+        }
+
+        Card play(int slot) {
+            if (slot < 0 || slot >= held.size()) return null;
+            Card card = held.remove(slot);
+            discarded.add(card);
+            return card;
+        }
+    }
+
     static boolean recordCrown(int[] crowns, Result result) {
         if (!result.draw) crowns[result.firstPoints > result.secondPoints ? 0 : 1]++;
         return crowns[0] >= 3 || crowns[1] >= 3;

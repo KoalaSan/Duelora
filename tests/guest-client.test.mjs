@@ -300,3 +300,36 @@ test("three crowns starts without deck ownership and displays the authoritative 
   assert.equal(e.get("round").textContent,"Coronas · 3 – 2");
   assert.match(e.get("notice").textContent,/ganado/);
 });
+
+test("private hand allows a single swipe with match, round and slot, never client stats",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Luz";
+  e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);
+  ws.open();
+  ws.receive({type:"welcome",id:"a"});
+  const players=[{id:"a",symbol:"X",online:true},{id:"b",symbol:"O",online:true}];
+  const game={type:"cards-deck",match:8,round:2,handMode:true,started:true,drawn:[true,true],thrown:[false,false]};
+  ws.receive({type:"state",players,game});
+  const cards=Array.from({length:5},(_,i)=>({id:"WQ"+i,name:"Carta "+i,attack:222,defense:55,power:"azar"}));
+  ws.receive({type:"private_hand",match:8,round:1,cards,played:-1});
+  assert.equal(e.get("fan").children.length,0);
+  ws.receive({type:"private_hand",match:8,round:2,cards,played:-1});
+  assert.equal(e.get("fan").children.length,5);
+  const card=e.get("fan").children[3];
+  card.dispatch("pointerdown",{clientY:320});
+  card.dispatch("pointerup",{clientY:220});
+  e.get("throwButton").dispatch("click");
+  assert.deepEqual(ws.sent.at(-1),{type:"throw",slot:3,match:8,round:2,seq:4});
+  assert.equal(ws.sent.filter(m=>m.type==="throw").length,1);
+});
+
+test("shop season is independent from the gallery filter",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Luz";e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);ws.open();
+  e.get("collectionPack").value="ark-creatures";
+  e.get("shopSeason").value="duelora-original-fantasy";
+  e.get("openPack").dispatch("click");
+  assert.equal(ws.sent.at(-1).pack,"duelora-original-fantasy");
+});
