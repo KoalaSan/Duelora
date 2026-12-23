@@ -95,29 +95,57 @@
     main { padding-top:12px }
     .brand { background:#091e40; padding:13px 18px; border-radius:18px; color:white }
     .brand::before { content:"🦊 "; font-size:1.3rem }
-    .island { height:clamp(170px,30vh,310px); background-position:center 45%; background-size:cover; border-radius:24px; margin:12px 0 -36px; box-shadow:inset 0 -28px 30px #092a5a66 }
+    .island { height:clamp(170px,30vh,310px); background-position:center 45%; background-size:contain;background-repeat:no-repeat; border-radius:24px; margin:8px 0; box-shadow:inset 0 -28px 30px #092a5a66 }
     main:has(#join.hidden) .island { display:none }
     .card { position:relative; background:#0d2b56; border:2px solid #347ccd; box-shadow:0 6px #04163366 }
     h2 { font-weight:900; text-shadow:0 2px #041331 }
     .join-button,.card-action { background:linear-gradient(#fff189,#ffbf13); box-shadow:0 4px #c46b02; border:2px solid #ffab0c; color:#542405; font-weight:950; text-transform:uppercase }
     button:active { transform:translateY(2px) }
+    main { padding-bottom:102px }
+    #tabs { position:fixed; z-index:4; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,680px); background:#071936; padding:8px 6px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:4px }
+    #tabs button { flex:1; padding:7px 2px; font-size:.84rem; background:#123061 }
+    #tabs button[aria-pressed=true] { background:linear-gradient(#ffeb80,#ffb317); color:#502004 }
+    #room { padding:12px }
+    #invite { font-size:.87rem; text-align:center; font-weight:800; color:#ffe987 }
+    #deckList .pack-row { flex-direction:column; align-items:stretch; gap:10px; background:linear-gradient(120deg,#193f74,#332569); border:1px solid #6c93fa }
+    #deckList button,#picks button { margin:2px }
+    #collectionList { grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:12px }
+    .collection-row,.card-face { display:flex; flex-direction:column; text-align:center; justify-content:space-between; border:2px solid #70bbff; border-radius:16px; background:radial-gradient(ellipse at 50% 20%,#284b99,#0a1937); box-shadow:inset 0 0 0 3px #0005,0 5px 8px #0004; font-weight:800; overflow-wrap:anywhere; cursor:pointer }
+    .collection-row small,.card-face small { font-size:.73rem; font-weight:500; margin:6px auto; color:#c6dcff }
+    .rarity-epica,.rarity-mitica { border-color:#ef76ff; background:linear-gradient(140deg,#6e369e,#240f49) }
+    .rarity-legendaria { border-color:#ffc941; background:linear-gradient(140deg,#9b5b20,#381539) }
+    .sigil { display:block; font-size:2rem; margin:10px; color:#ffe37b; text-shadow:0 3px #0007 }
+    .deck-builder { margin:0; padding:0; border:0 }
+    .deck-tools,.pack-row,.collection-actions { flex-wrap:wrap; overflow-wrap:anywhere }
+    input,select { min-width:0; max-width:100% }
+    #picks button { min-height:34px; font-size:.8rem; padding:6px }
+    #feedback { position:sticky; top:0; z-index:3; background:#542144; padding:8px; border-radius:10px }
+    #feedback:empty {display:none}
+    #startBattle,#equip,#quick {width:100%;margin:6px 0}
+    @media(prefers-reduced-motion:no-preference){.card-face{animation:deal .35s ease-out} @keyframes deal{from{transform:perspective(600px) rotateY(80deg) scale(.8)}}}
   </style>
 </head>
 <body>
 <main>
-  <div class="brand">D U E L O R A</div>
+  <div class="brand">DUELORA · MULTIVERSE</div>
   <div class="island" id="island" aria-hidden="true"></div>
   <section class="card" id="join">
-    <h2>Únete a la sala</h2>
+    <h2>Duelo de cartas</h2>
     <label for="name">Tu nombre</label>
     <input id="name" maxlength="18" autocomplete="nickname" placeholder="¿Cómo te llamas?">
     <label>Elige tu avatar</label>
     <div class="avatars" id="avatars" aria-label="Avatares"></div>
-    <button class="join-button" id="joinButton">Entrar en la sala</button>
+    <button class="join-button" id="joinButton">Entrar a Duelora</button>
     <div class="error" id="joinError" role="status"></div>
   </section>
+  <div id="feedback" role="status"></div><div id="collectionError" role="status"></div>
+  <nav class="hidden" id="tabs">
+    <button id="toAlbum">🃏<br>Cartas</button><button id="toDecks">📚<br>Mazos</button>
+    <button id="toBattle">⚔️<br>Batalla</button><button id="toPacks">🎁<br>Sobres</button>
+  </nav>
   <section class="card hidden" id="room">
     <div class="status"><span class="dot" id="connectionDot"></span><span id="connection">Conectando…</span></div>
+    <input id="invite" class="hidden" readonly aria-label="Enlace para tu rival">
     <div class="roster" id="roster" aria-live="polite"></div>
   </section>
   <section class="card hidden" id="gameCard">
@@ -125,6 +153,12 @@
     <p class="help" id="gameHelp">Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.</p>
     <p class="scoreline" id="scoreline"></p>
     <div class="notice" id="notice" aria-live="polite">Espera a que el anfitrión inicie la partida.</div>
+    <div id="lobby">
+      <button id="equip">Elegir mazo</button>
+      <button id="quick" class="card-action">Crear y equipar 10 cartas</button>
+      <button id="randomMode" class="hidden">Jugar al azar</button>
+    </div>
+    <button id="startBattle" class="card-action hidden">Batallar</button>
     <div id="tttControls">
       <div class="board" id="board" role="grid" aria-label="Tablero de tres en raya"></div>
     </div>
@@ -136,11 +170,6 @@
       </div>
     </div>
     <div class="hidden" id="cardsControls">
-      <div class="pack-note" id="packSummary">Cargando catálogo local…</div>
-      <label for="packSearch">Paquetes disponibles en esta sala</label>
-      <input class="pack-search" id="packSearch" placeholder="Filtrar por franquicia" autocomplete="off">
-      <div class="pack-list" id="packList"></div>
-      <button type="button" class="hidden" id="morePacks">Mostrar más paquetes</button>
       <div class="card-face hidden" id="myCard"></div>
       <div class="revealed-grid hidden" id="revealedCards"></div>
       <div class="game-actions">
@@ -151,7 +180,7 @@
     <p class="help">Si pierdes la conexión, vuelve a cargar este enlace: tu jugador y el marcador se recuperan en este dispositivo.</p>
   </section>
   <section class="card hidden" id="collectionPanel" aria-labelledby="collectionTitle">
-    <div class="game-top"><h2 id="collectionTitle">Colección y progreso</h2><span class="pill" id="collectionLevel">Nivel 1</span></div>
+    <div class="game-top"><h2 id="collectionTitle">Colección y progreso</h2><span class="pill" id="profileLevel">Nivel 1</span></div>
     <p class="help">Tu progreso se guarda en el anfitrión local. El navegador recibe solo las cartas de cada página.</p>
     <div class="profile-grid">
       <div class="profile-stat"><strong id="profileCards">0 / 0</strong><small>Cartas únicas</small></div>
@@ -160,7 +189,7 @@
       <div class="profile-stat"><strong id="profileXp">0 XP</strong><small>Experiencia</small></div>
       <div class="profile-stat"><strong id="profileMatches">0 · 0</strong><small>Partidas · victorias</small></div>
     </div>
-    <div class="collection-actions">
+    <div id="shop"><div class="collection-actions">
       <button type="button" id="claimDaily">Recompensa diaria</button>
         <select id="packCount" aria-label="Cantidad de sobres">
           <option value="1">1 sobre</option><option value="5">5 sobres</option>
@@ -175,27 +204,15 @@
       <button type="button" id="exportProfile">Exportar perfil</button>
       <label class="pack-row" for="importProfileFile">Importar perfil JSON<input type="file" id="importProfileFile" accept="application/json,.json"></label>
     </div>
-    <div class="collection-toolbar">
-      <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
-      <select id="collectionStatus" aria-label="Filtrar posesión">
-        <option value="owned">Mis cartas</option>
-        <option value="missing">Pendientes</option>
-        <option value="all">Todas</option>
-      </select>
-      <select id="collectionPack" aria-label="Filtrar franquicia">
-        <option value="">Todas las franquicias</option>
-      </select>
+      <div class="pack-note" id="packSummary">Cargando catálogo local…</div>
+      <label for="packSearch">Paquetes disponibles en esta sala</label>
+      <input class="pack-search" id="packSearch" placeholder="Filtrar por franquicia" autocomplete="off">
+      <div class="pack-list" id="packList"></div>
+      <button type="button" class="hidden" id="morePacks">Mostrar más paquetes</button>
     </div>
-    <div class="collection-list" id="collectionList" aria-live="polite"></div>
-    <p class="collection-error" id="collectionError" role="status"></p>
-    <div class="pager">
-      <button type="button" id="previousCollection">Anterior</button>
-      <span class="pill" id="collectionPageLabel">Página 1</span>
-      <button type="button" id="nextCollection">Siguiente</button>
-    </div>
-    <div class="deck-builder">
-      <h2>Mazos personalizados</h2>
-      <p class="help">Elige 10, 20, 30 o 40 cartas que poseas. Máximo configurable: 1–4 copias por carta.</p>
+    <div class="deck-builder" id="builder">
+      <h2>Mis mazos</h2><div class="deck-list" id="deckList"></div><button id="newDeck">＋ Nuevo mazo</button>
+      <p class="help">Toca cartas del álbum para añadirlas y las del mazo para quitarlas.</p>
       <div class="deck-tools">
         <input id="deckName" maxlength="32" placeholder="Nombre del mazo">
         <select id="deckSize" aria-label="Tamaño del mazo">
@@ -207,13 +224,32 @@
           <option value="3">3 copias</option><option value="4">4 copias</option>
         </select>
       </div>
-      <p class="deck-picked" id="deckPicked">Mazo vacío</p>
+      <p class="deck-picked" id="deckPicked">Mazo vacío</p><div id="picks"></div>
       <div class="collection-actions">
         <button type="button" id="autoDeck">Crear equilibrado</button>
         <button type="button" class="card-action" id="saveDeck">Guardar mazo</button>
       </div>
       <label class="pack-row" for="importDeckFile">Importar mazo JSON<input type="file" id="importDeckFile" accept="application/json,.json"></label>
-      <div class="deck-list" id="deckList"></div>
+
+    </div>
+    <div id="album"><div class="collection-toolbar">
+      <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
+      <select id="collectionStatus" aria-label="Filtrar posesión">
+        <option value="owned">Mis cartas</option>
+        <option value="missing">Pendientes</option>
+        <option value="all">Todas</option>
+      </select>
+      <select id="collectionPack" aria-label="Filtrar franquicia">
+        <option value="">Todas las franquicias</option>
+      </select>
+    </div>
+    <div class="collection-list" id="collectionList" aria-live="polite"></div>
+
+    <div class="pager">
+      <button type="button" id="previousCollection">Anterior</button>
+      <span class="pill" id="collectionPageLabel">Página 1</span>
+      <button type="button" id="nextCollection">Siguiente</button>
+    </div>
     </div>
   </section>
 </main>
@@ -222,7 +258,7 @@
   "use strict";
   const faces = ["🦊", "🐼", "🐸", "🐯", "🐙", "🦄", "🐧", "🐨"];
   const $ = id => document.getElementById(id);
-  $("island").setAttribute("style","background-image:url(/island.png?key=" +
+  $("island").setAttribute("style","background-image:url(/duel.png?key=" +
     encodeURIComponent(new URLSearchParams(location.search).get("key") || "") + ")");
   let avatar = 0, socket, playerId = "", state, sequence = 0, reconnectDelay = 700, intentionalClose = false;
   let privateCard = null, activeRound = 0, installedPacks = [], shownPackLimit = 30;
@@ -230,6 +266,77 @@
   let collectionOffset = 0, collectionHasMore = false, collectionPage = [];
   const cardById = new Map();
   let profileToken = "";
+  const params=new URLSearchParams((location.hash||"").slice(1));
+  let secret=params.get("host"), isHost=false, equipped="", pending="", fast=false, lastMatch;
+  let page=params.get("page")||"battle", mode=params.get("mode")||"cards-deck";
+  const rounds=Number(params.get("rounds"))||5, pack=params.get("pack")||"*";
+  const sessionKey="owner:"+location.search;
+  try {
+    if(secret){
+      sessionStorage.setItem(sessionKey,secret);
+      history.replaceState(null,"",location.pathname+location.search);
+    }else secret=sessionStorage.getItem(sessionKey);
+  }catch(_){}
+  const tabs={album:"toAlbum",decks:"toDecks",battle:"toBattle",packs:"toPacks"};
+  function view(next){
+    page=Object.hasOwnProperty.call(tabs,next)?next:"battle";
+    $("feedback").textContent="";
+    for(const [key,id] of Object.entries(tabs)) $(id).setAttribute("aria-pressed",String(key===page));
+    $("gameCard").classList.toggle("hidden",page!=="battle");
+    $("room").classList.toggle("hidden",page!=="battle");
+    $("collectionPanel").classList.toggle("hidden",page==="battle");
+    $("builder").classList.toggle("hidden",page!=="decks");
+    $("shop").classList.toggle("hidden",page!=="packs");
+    $("album").classList.toggle("hidden",page==="packs");
+    $("collectionTitle").textContent=page==="packs"?"Sobres y premios":page==="decks"?"Constructor":"Mi colección";
+    if(window.scrollTo) window.scrollTo(0,0);
+  }
+  for(const [key,id] of Object.entries(tabs)) $(id).addEventListener("click",()=>view(key));
+  function sigil(card){
+    let hash=0;
+    for(const c of String(card.id)) hash=(31*hash+c.charCodeAt(0))>>>0;
+    return ["🐉","🌙","🔱","🔥","⚡","❄️","🌪️","🔮","🌿","🦅","💎","☀️"][hash%12];
+  }
+  function title(){
+    return ({"cards-deck":"Duelo de mazos",cards:"Cartas al azar",rps:"Piedra, papel o tijera",ttt:"Tres en raya"})[mode]||"Duelo";
+  }
+  function refreshLobby(){
+    const game=state?.game||{}, live=game.started&&!game.over;
+    const online=(state?.players||[]).filter(p=>p.online);
+    const needs=mode==="cards-deck"&&!live;
+    const active=deckRows.find(d=>d.id===equipped);
+    $("lobby").classList.toggle("hidden",!!live);
+    $("equip").classList.toggle("hidden",!needs);
+    $("equip").textContent=active?"✓ "+active.name+" · Cambiar":"Elegir mazo";
+    $("quick").classList.toggle("hidden",!needs||deckRows.length>0);
+    $("randomMode").classList.toggle("hidden",!isHost||!mode.startsWith("cards"));
+    $("randomMode").textContent=needs?"Jugar al azar":"Usar mazos";
+    $("startBattle").classList.toggle("hidden",!isHost||!!(live&&!game.roundComplete));
+    const ready=online.filter(p=>!needs||p.deckSelected).length;
+    $("startBattle").disabled=ready<2||(needs&&!equipped)||!!game.paused;
+    $("startBattle").textContent=online.length<2?"Esperando rival…":needs&&ready<2?"Mazos listos · "+ready+"/2":live?"Siguiente ronda":"Batallar";
+    if(!live) $("gameWebTitle").textContent=title();
+  }
+  $("invite").addEventListener("click",()=>$("invite").select());
+  $("equip").addEventListener("click",()=>view("decks"));
+  $("quick").addEventListener("click",()=>{
+    if(fast||pending) return;
+    fast=true;
+    $("deckSize").value="10"; $("deckDuplicates").value="1";
+    autoBuildDeck();
+  });
+  $("newDeck").addEventListener("click",()=>{
+    editingDeckId=""; selectedDeckCards=[]; $("deckName").value="";
+    updateDeckPicked(); $("deckName").focus();
+  });
+  $("randomMode").addEventListener("click",()=>{
+    mode=mode==="cards"?"cards-deck":"cards";
+    refreshLobby();
+  });
+  $("startBattle").addEventListener("click",()=>{
+    $("feedback").textContent="";
+    send({type:"host_start",mode,rounds,pack});
+  });
   const avatarBox = $("avatars");
   faces.forEach((face, index) => {
     const button = document.createElement("button");
@@ -303,6 +410,9 @@
     $("room").classList.remove("hidden");
     $("gameCard").classList.remove("hidden");
     $("collectionPanel").classList.remove("hidden");
+    $("tabs").classList.remove("hidden");
+    $("island").classList.add("hidden");
+    view(page);
     intentionalClose = false;
     loadLocalCatalog();
     openProfileDb().then(loadCachedProfile).catch(() => {});
@@ -322,12 +432,17 @@
     socket.addEventListener("open", () => {
       reconnectDelay = 700;
       $("connection").textContent = "Conectado · uniéndose a la sala";
-      send({type: "join", name, avatar, id: playerId, profileToken});
+      send({type: "join", name, avatar, id: playerId, profileToken, ...(secret?{host:secret}:{})});
     });
     socket.addEventListener("message", event => {
       let message;
       try { message = JSON.parse(event.data); } catch (_) { return; }
       if (message.type === "welcome") {
+        isHost=!!message.host;
+        if(isHost && location.hostname!=="127.0.0.1"){
+          $("invite").value=location.origin+"/?key="+encodeURIComponent(message.room);
+          $("invite").classList.remove("hidden");
+        }
         playerId = message.id;
         profileToken = message.profileToken || "";
         try {
@@ -349,7 +464,7 @@
         if (message.round >= activeRound) {
           activeRound = message.round;
           privateCard = null;
-          showReveal(message);
+          $("myCard").classList.add("hidden"); showReveal(message);
         }
       } else if (message.type === "profile_update") {
         profile = message.profile;
@@ -367,11 +482,18 @@
         renderCollection();
       } else if (message.type === "decks") {
         deckRows = message.decks || [];
-        renderDecks(message.selected || "");
+        equipped=message.selected || "";
+        renderDecks(equipped);
+        if(pending && deckRows.some(d=>d.id===pending)){
+          send({type:"select_deck",deckId:pending}); pending="";
+          $("collectionError").textContent="";
+        }
+        refreshLobby();
       } else if (message.type === "deck_suggestion") {
         editingDeckId = "";
         selectedDeckCards = message.cards || [];
         updateDeckPicked();
+        if(fast){fast=false; $("deckName").value="Mazo inicial"; saveCurrentDeck(); return;}
         $("collectionError").textContent = "Mazo sugerido desde toda tu colección; revísalo antes de guardar.";
       } else if (message.type === "pack_opened" || message.type === "reward") {
         showPack(message);
@@ -381,7 +503,10 @@
         $("collectionError").textContent = "";
         requestCollection(collectionOffset);
         send({type: "profile"});
+      } else if(message.type==="host_notice"){
+        $("notice").textContent=message.message;
       } else if (message.type === "error") {
+        fast=false; pending=""; $("feedback").textContent=message.message;
         $("joinError").textContent = message.message || "No se pudo entrar.";
         $("collectionError").textContent = message.message || "No se pudo completar.";
         if (!$("join").classList.contains("hidden")) {
@@ -540,7 +665,13 @@
         (card.owned && card.obtainedAt ? " · obtenida " +
           new Date(card.obtainedAt).toLocaleDateString() : "") +
         (card.favorite ? " · Favorita" : "");
-      info.appendChild(details);
+      const emblem=document.createElement("span");
+      emblem.className="sigil";
+      emblem.textContent=sigil(card);
+      info.append(emblem,details);
+      const power=document.createElement("div");
+      power.textContent="⚔ "+card.attack+"  🛡 "+card.defense;
+      info.appendChild(power);
       const action = document.createElement("button");
       action.type = "button";
       if (card.owned) {
@@ -556,6 +687,7 @@
             if (count < Math.min(Number($("deckDuplicates").value), card.quantity)) {
               selectedDeckCards.push(card.id);
               updateDeckPicked();
+              if(page==="album") view("decks");
             }
           }
         });
@@ -578,6 +710,13 @@
       legendaria: 400, mitica: 1000})[rarity] || 8;
   }
   function updateDeckPicked() {
+    $("picks").replaceChildren();
+    selectedDeckCards.forEach((id,index)=>{
+      const btn=document.createElement("button");
+      btn.textContent=(cardById.get(id)?.name||id)+" ×";
+      btn.addEventListener("click",()=>{selectedDeckCards.splice(index,1);updateDeckPicked();});
+      $("picks").appendChild(btn);
+    });
     const attack = selectedDeckCards.reduce((sum, id) =>
       sum + Number(cardById.get(id)?.attack || 0), 0);
     const defense = selectedDeckCards.reduce((sum, id) =>
@@ -598,7 +737,7 @@
       const choose = document.createElement("button");
       choose.type = "button";
       choose.textContent = deck.id === selected ? "Seleccionado" : "Usar";
-      choose.addEventListener("click", () => send({type: "select_deck", deckId: deck.id}));
+      choose.addEventListener("click", () => {send({type:"select_deck",deckId:deck.id});view("battle");});
       const edit = document.createElement("button");
       edit.type = "button";
       edit.textContent = "Editar";
@@ -647,6 +786,7 @@
     }
     editingDeckId ||= "deck-" + Date.now().toString(36) + "-" +
       Math.random().toString(36).slice(2, 8);
+    pending=editingDeckId;
     send({type: "save_deck", deckId: editingDeckId, name,
       cards: selectedDeckCards, maxDuplicates: Number($("deckDuplicates").value)});
     $("collectionError").textContent = "Guardando mazo…";
@@ -703,6 +843,7 @@
         });
       if (!response.ok) throw new Error("El anfitrión rechazó la copia.");
       send({type: "profile"});
+      send({type: "list_decks"});
       requestCollection(0);
       $("collectionError").textContent = "Perfil importado en el anfitrión. Las copias offline son editables.";
     } catch (error) {
@@ -736,7 +877,10 @@
     $("connectionDot").classList.add("live");
     const players = state.players || [];
     const game = state.game || {};
-    if (game.round !== activeRound) {
+    refreshLobby();
+    if(game.started && (game.match!==lastMatch || game.round!==activeRound)) view("battle");
+    if (game.match!==lastMatch || game.round !== activeRound) {
+      lastMatch=game.match;
       activeRound = game.round || 0;
       privateCard = null;
       $("myCard").classList.add("hidden");
@@ -756,19 +900,20 @@
       name.textContent = player.name + (player.id === playerId ? " (tú)" : "");
       const score = document.createElement("small");
       score.textContent = player.score + " puntos · " + (player.online ? "en línea" : "desconectado");
+      if(player.deckSelected) score.textContent+=" · ✓ mazo";
       details.append(name, score);
       card.append(face, details);
       $("roster").appendChild(card);
     });
-    const competitors = players.filter(player => player.symbol);
+    const competitors = ["X","O"].map(symbol=>players.find(p=>p.symbol===symbol)).filter(Boolean);
     $("scoreline").innerHTML = competitors.length === 2
-      ? "<strong>" + escapeText(competitors[0].name) + " (X): " + competitors[0].score +
-        "</strong> &nbsp;·&nbsp; <strong>" + escapeText(competitors[1].name) + " (O): " +
+      ? "<strong>" + escapeText(competitors[0].name) + " · " + competitors[0].score +
+        "</strong> &nbsp;·&nbsp; <strong>" + escapeText(competitors[1].name) + " · " +
         competitors[1].score + "</strong>"
       : players.length + " en la sala · se necesitan dos para jugar";
     $("round").textContent = "Ronda " + (game.round || 0) +
       (game.rounds ? " / " + game.rounds : "");
-    const type = game.type || "ttt";
+    const type = game.started ? (game.type || "ttt") : mode;
     const isCards = type === "cards" || type === "cards-deck";
     $("gameWebTitle").textContent = type === "cards-deck" ? "Duelo de mazos"
       : type === "cards" ? "Duelo aleatorio de cartas"
@@ -776,6 +921,11 @@
     $("tttControls").classList.toggle("hidden", type !== "ttt");
     $("rpsControls").classList.toggle("hidden", type !== "rps");
     $("cardsControls").classList.toggle("hidden", !isCards);
+    if(!game.started){
+      ["tttControls","rpsControls","cardsControls"].forEach(id=>$(id).classList.add("hidden"));
+      $("gameWebTitle").textContent=title();
+      $("round").textContent="1 contra 1";
+    }
     if (isCards && game.started) {
       $("packSummary").textContent = "Pool común: " + game.poolPackName + " · " +
         game.poolCardCount + " cartas · catálogo " +
@@ -785,6 +935,7 @@
       ? "Saca una carta en secreto y lánzala. Solo se revelan ambas cartas después de los dos lanzamientos."
       : type === "rps" ? "Elige en secreto; el servidor compara las dos jugadas cuando ambos han elegido."
         : "Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.";
+    if(!game.started) $("gameHelp").textContent="Preparad vuestros mazos o jugad al azar. Conectaos a la misma Wi-Fi y abrid el enlace del anfitrión.";
     const cells = $("board").querySelectorAll(".cell");
     if (type === "ttt") {
       (game.board || Array(9).fill(0)).forEach((value, i) => {
@@ -794,8 +945,9 @@
         cells[i].disabled = !game.started || game.over || game.paused || !selfTurn || value !== 0;
       });
     }
-    const gamePlayers = players.filter(player => player.symbol);
+    const gamePlayers = competitors;
     const myIndex = gamePlayers.findIndex(player => player.id === playerId);
+    if(isCards && myIndex<0) $("drawButton").disabled=$("throwButton").disabled=true;
     if (isCards && myIndex >= 0) {
       $("drawButton").disabled = !game.started || game.over || game.paused ||
         Boolean(game.drawn && game.drawn[myIndex]);
@@ -814,7 +966,7 @@
     const self = players.find(player => player.id === playerId);
     $("connection").textContent = game.paused ? "Partida pausada · esperando reconexión"
       : "En sala · " + players.filter(player => player.online).length + " conectados" +
-        (self && self.symbol ? " · juegas con " + self.symbol : "") +
+        (self && self.symbol && type==="ttt" ? " · juegas con " + self.symbol : "") +
         (self && self.deckSelected ? " · mazo listo" : "");
     $("notice").textContent = state.notice || "Esperando al anfitrión.";
     if (game.over && game.winner === playerId) $("notice").textContent = "¡Has ganado! +100 puntos";
@@ -822,6 +974,7 @@
   }
   function renderCard(card, target) {
     target.replaceChildren();
+    target.className="card-face rarity-"+card.rarity;
     if (card.art) {
       const image = document.createElement("img");
       image.src = card.art + "?key=" + encodeURIComponent(
@@ -830,7 +983,7 @@
       target.appendChild(image);
     } else {
       const note = document.createElement("small");
-      note.textContent = "Sin retrato: este paquete usa una ficha de texto para respetar los derechos de imagen.";
+      note.className="sigil"; note.textContent=sigil(card);
       target.appendChild(note);
     }
     const name = document.createElement("h3");
@@ -860,6 +1013,8 @@
       result.textContent = "Puntuación del duelo: " +
         (index === 0 ? message.firstScore : message.secondScore) +
         " · puntos: " + (index === 0 ? message.firstPoints : message.secondPoints);
+      const who=(state?.players||[]).find(p=>p.symbol===(index===0?"X":"O"));
+      if(who) result.textContent=who.name+" · "+result.textContent;
       face.appendChild(result);
       host.appendChild(face);
     });

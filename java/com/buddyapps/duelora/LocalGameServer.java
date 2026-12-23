@@ -73,7 +73,11 @@ final class LocalGameServer {
     private boolean gameStarted;
     private boolean gameOver;
     private boolean paused;
-    private String gameType = "ttt";
+    private String gameType = "cards-deck";
+    final String hostKey = randomToken();
+    private final android.content.SharedPreferences owner;
+    private String ownerId;
+    private int matchNumber;
     private int[] board = new int[9];
     private int[] rpsChoices = {-1, -1};
     private CardGameRules.Card[] roundCards = new CardGameRules.Card[2];
@@ -93,6 +97,7 @@ final class LocalGameServer {
     LocalGameServer(Context context, AssetManager assets, Listener listener, InetAddress bindAddress)
             throws IOException, JSONException {
         this.assets = assets;
+        owner=context.getSharedPreferences("duelora-owner",android.content.Context.MODE_PRIVATE);
         this.listener = listener;
         this.bindAddress = bindAddress;
         this.collectionStore = new CollectionStore(context);
@@ -163,7 +168,7 @@ final class LocalGameServer {
             if (nextCardRound) {
                 round++;
             } else {
-                Player first = ready.get(random.nextInt(ready.size()));
+                Player first = ready.contains(players.get(ownerId)) ? players.get(ownerId) : ready.get(random.nextInt(ready.size()));
                 Player second = ready.get(0) == first ? ready.get(1) : ready.get(0);
                 if ("cards-deck".equals(requestedType)) {
                     String firstDeck = selectedDecks.get(first.id);
@@ -192,6 +197,7 @@ final class LocalGameServer {
                     battleDecks.get(1).clear();
                 }
                 gamePlayers = new String[]{first.id, second.id};
+                matchNumber++;
                 gameType = requestedType;
                 activePack = requestedPack;
                 roundsPerMatch = requestedRounds == 10 || requestedRounds == 20
@@ -223,9 +229,7 @@ final class LocalGameServer {
                 notice = "¡Piedra, papel o tijera! Elegid a la vez.";
             } else if ("cards-deck".equals(gameType)) {
                 notice = "Mazo barajado · ronda " + round + " de " + roundsPerMatch + ". Sacad una carta.";
-            } else if ("cards-deck".equals(gameType)) {
-                notice = "Mazo barajado · ronda " + round + " de " + roundsPerMatch
-                        + ". Sacad una carta.";
+
             } else {
                 notice = "Ronda " + round + " de " + roundsPerMatch + ". Sacad una carta.";
             }
@@ -403,6 +407,9 @@ final class LocalGameServer {
             if ("/".equals(path)) {
                 assetPath = "index.html";
                 contentType = "text/html; charset=utf-8";
+            } else if ("/duel.png".equals(path)) {
+                assetPath = "duel.png";
+                contentType = "image/png";
             } else if ("/island.png".equals(path)) {
                 assetPath = "island.png";
                 contentType = "image/png";
@@ -426,7 +433,7 @@ final class LocalGameServer {
             }
             byte[] page;
             try (InputStream asset = assets.open(assetPath)) {
-                page = readFully(asset, 2 * 1024 * 1024);
+                page = readFully(asset, 4 * 1024 * 1024);
             }
             writeHttpBytes(out, 200, "OK", contentType, page);
         } catch (Exception e) {
@@ -476,7 +483,20 @@ final class LocalGameServer {
                 if (client.id == null) {
                     return;
                 }
-                if ("move".equals(type)) {
+                if ("host_start".equals(type)) {
+                    if(!client.host){ client.send(error("Solo el anfitrión puede iniciar.")); return; }
+                    if(gameStarted && !gameOver){
+                        if(!roundComplete || paused){ client.send(error("Termina la ronda actual.")); return; }
+                        startGame(gameType,roundsPerMatch,activePack);
+                    } else {
+                        String mode=message.optString("mode","cards-deck");
+                        if("cards-deck".equals(mode) && !selectedDecks.containsKey(client.id)){
+                            client.send(error("Equipa primero tu mazo."));return;
+                        }
+                        startGame(mode,message.optInt("rounds",5),
+                            "cards".equals(mode)?message.optString("pack","*"):"*");
+                    }
+                } else if ("move".equals(type)) {
                     move(client, message.optInt("cell", -1));
                 } else if ("choice".equals(type)) {
                     choose(client, message.optInt("choice", -1));
@@ -524,9 +544,16 @@ final class LocalGameServer {
             return;
         }
         String requestedId = message.optString("id", "");
+        client.host=hostKey.equals(message.optString("host",""))
+                && client.socket.getInetAddress().equals(bindAddress);
+        String token=message.optString("profileToken","");
+        if(client.host && owner.contains("id")){
+            requestedId=owner.getString("id","");
+            token=owner.getString("token","");
+        }
         Player player = players.get(requestedId);
         if (player != null && !collectionStore.authenticate(
-                player.id, message.optString("profileToken", ""))) {
+                player.id, token)) {
             player = null;
         }
         if (player == null && players.size() >= MAX_CLIENTS) {
@@ -538,7 +565,7 @@ final class LocalGameServer {
         if (player == null) {
             String stableId = isPlayerId(requestedId)
                     && collectionStore.authenticate(requestedId,
-                    message.optString("profileToken", "")) ? requestedId : randomToken();
+                    token) ? requestedId : randomToken();
             player = new Player(stableId);
             players.put(player.id, player);
             collectionStore.createProfile(player.id, new ArrayList<>(cardsById.values()), random);
@@ -551,8 +578,13 @@ final class LocalGameServer {
         player.online = true;
         player.connection = client;
         client.id = player.id;
+        if(client.host){
+            ownerId=player.id;
+            owner.edit().putString("id",ownerId)
+                .putString("token",collectionStore.profileToken(ownerId)).apply();
+        }
         client.send(new JSONObject().put("type", "welcome").put("id", player.id)
-                .put("room", roomKey)
+                .put("room", roomKey).put("host",client.host)
                 .put("profileToken", collectionStore.profileToken(player.id)));
         client.send(new JSONObject().put("type", "profile_update")
                 .put("profile", collectionStore.profile(player.id, cardsById.size())));
@@ -751,7 +783,7 @@ final class LocalGameServer {
         }
         String pack = request.optString("pack", "");
         String status = request.optString("status", "owned");
-        int offset = Math.max(0, Math.min(10000, request.optInt("offset", 0)));
+        int offset = Math.max(0, Math.min(cardsById.size(), request.optInt("offset", 0)));
         int limit = Math.max(1, Math.min(40, request.optInt("limit", 30)));
         Map<String, CollectionStore.InventoryItem> inventory = collectionStore.inventory(client.id);
         JSONArray rows = new JSONArray();
@@ -874,8 +906,9 @@ final class LocalGameServer {
             client.send(error("No se encontró ese mazo."));
             return;
         }
-        selectedDecks.remove(client.id);
+        if(deckId.equals(selectedDecks.get(client.id))) selectedDecks.remove(client.id);
         sendDecks(client);
+        broadcastState("Mazos actualizados.");
     }
 
     private void selectDeck(Client client, String deckId) throws JSONException {
@@ -1176,6 +1209,7 @@ final class LocalGameServer {
             state.put("players", roster);
             JSONObject game = new JSONObject();
             game.put("type", gameType);
+            game.put("match",matchNumber);
             game.put("catalogHash", catalogHash);
             game.put("catalogCards", cardsById.size());
             game.put("poolPack", activePack);
@@ -1301,6 +1335,13 @@ final class LocalGameServer {
             total = players.size();
         }
         listener.onRoomUpdate(online, total, message);
+        synchronized(roomLock){
+            Player host=players.get(ownerId);
+            if(host!=null && host.connection!=null && host.connection.host && message!=null){
+                try{host.connection.send(new JSONObject().put("type","host_notice").put("message",message));}
+                catch(JSONException ignored){}
+            }
+        }
     }
 
     private static String sanitizeName(String name) {
@@ -1427,6 +1468,7 @@ final class LocalGameServer {
         final Socket socket;
         final OutputStream out;
         String id;
+        boolean host;
         int lastSeq = -1;
         long rateWindow;
         int messageCount;

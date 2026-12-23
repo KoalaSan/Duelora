@@ -50,7 +50,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
     private Button collectionButton;
     private TextView gameTitle;
     private TextView gameDescription;
-    private String selectedGame = "ttt";
+    private String selectedGame = "cards-deck";
     private int selectedRounds = 5;
     private String selectedPack = "*";
     private List<PackOption> packOptions = new ArrayList<>();
@@ -139,7 +139,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         TextView count = badge(" 🃏 "+catalogCardCount()+" ",14);
         count.setBackground(surface(0xff08152a,0xff122747,0xff22416b));
         count.setContentDescription(catalogCardCount()+" cartas en el catálogo");
-        count.setOnClickListener(v->showPanel(false));
+        count.setOnClickListener(v->launch("album"));
         top.addView(count);
         roomInfo = badge("⚡ Local",14);
         roomInfo.setOnClickListener(v->showPanel(true));
@@ -150,81 +150,50 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         sea.setOrientation(LinearLayout.VERTICAL);
         sea.setGravity(Gravity.CENTER_HORIZONTAL);
         world.setMinimumHeight(dp(650));
-        try (InputStream stream=getAssets().open("island.png")) {
-            android.graphics.Bitmap picture=android.graphics.BitmapFactory.decodeStream(stream);
-            sea.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(),picture){
-                @Override public int getMinimumHeight(){return 0;}
-                @Override public int getMinimumWidth(){return 0;}
-                @Override public void draw(android.graphics.Canvas canvas){
-                    float w=getBounds().width(), h=getBounds().height();
-                    float scale=Math.min(w/picture.getWidth(),h/picture.getHeight());
-                    android.graphics.Matrix transform=new android.graphics.Matrix();
-                    transform.setScale(scale,scale);
-                    transform.postTranslate((w-picture.getWidth()*scale)/2,(h-picture.getHeight()*scale)/2);
-                    android.graphics.BitmapShader water=new android.graphics.BitmapShader(picture,
-                        android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.MIRROR);
-                    water.setLocalMatrix(transform);
-                    android.graphics.Paint brush=new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
-                    brush.setShader(water);
-                    canvas.drawRect(0,0,w,h,brush);
-                }
-            });
-        } catch(IOException e){sea.setBackgroundColor(0xff1268cb);}
         world.addView(sea,new LinearLayout.LayoutParams(-1,dp(520),1));
-        LinearLayout tools=new LinearLayout(this);
-        tools.setPadding(dp(14),dp(9),dp(14),0);
-        for(boolean isRoom:new boolean[]{false,true}){
-            TextView tool=badge(isRoom?"📡 Sala":"🎮 Juegos",14);
-            tool.setBackground(surface(0xbb174b91,0xcc0b2856,0x4464dfff));
-            tool.setOnClickListener(v->showPanel(isRoom));
-            tools.addView(tool,dp(104),dp(48));
-            if(!isRoom) tools.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        }
-        sea.addView(tools,-1,-2);
-        LinearLayout selector=new LinearLayout(this);
-        selector.setGravity(Gravity.CENTER);
-        TextView prev=badge("‹",32), next=badge("›",32);
-        prev.setContentDescription("Juego anterior");
-        next.setContentDescription("Juego siguiente");
-        prev.setOnClickListener(v->cycle((games.getSelectedItemPosition()+3)%4));
-        next.setOnClickListener(v->cycle((games.getSelectedItemPosition()+1)%4));
-        selector.addView(prev,dp(48),dp(55));
-        islandTitle=badge(labels[0],26);
-        islandTitle.setSingleLine();
-        islandTitle.setAutoSizeTextTypeUniformWithConfiguration(12,26,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        islandTitle.setOnClickListener(v->showPanel(false));
-        selector.addView(islandTitle,new LinearLayout.LayoutParams(0,dp(54),1));
-        selector.addView(next,dp(48),dp(55));
-        sea.addView(selector,-1,-2);
-        subtitle=badge("1 / 4   •   2 jugadores",16);
-        subtitle.setTextColor(0xffffdc54);
+        sea.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xff142750,0xff463196,0xff0c2349}));
+        TextView tag=badge("✦   MULTIVERSE   ✦",15);
+        tag.setTextColor(0xffffda68);
+        tag.setPadding(0,dp(22),0,dp(4));
+        sea.addView(tag);
+        islandTitle=badge("Duelo de mazos",27);
+        sea.addView(islandTitle);
+        subtitle=badge("1 contra 1   •   5 rondas",15);
         sea.addView(subtitle);
-        sea.addView(new View(this),new LinearLayout.LayoutParams(1,0,1));
-        play=button("EMPEZAR",0xffffcf22);
+        android.widget.ImageView art=new android.widget.ImageView(this);
+        try(InputStream input=getAssets().open("duel.png")){
+            art.setImageBitmap(android.graphics.BitmapFactory.decodeStream(input));
+        }catch(IOException ignored){}
+        art.setContentDescription("Abrir mis mazos");
+        art.setPadding(dp(12),dp(10),dp(12),dp(10));
+        art.setOnClickListener(v->launch("decks"));
+        sea.addView(art,new LinearLayout.LayoutParams(-1,dp(202),1));
+        TextView mode=badge("⚙  Modo de juego y rondas",15);
+        mode.setBackground(surface(0xff244482,0xff152955,0xff5684d4));
+        mode.setOnClickListener(v->showPanel(false));
+        sea.addView(mode,dp(284),dp(48));
+        sea.addView(new View(this),1,dp(14));
+        play=button("BATALLAR",0xffffcf22);
         play.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));
         play.setTextSize(23);
         play.setTextColor(0xff542405);
         play.setBackgroundTintList(null);
         play.setBackground(surface(0xffffef88,0xffffbb07,0xffff9600));
         play.setElevation(dp(6));
-        play.setOnClickListener(v->{
-            if(server==null) toggleServer();
-            if(startButton.isEnabled()) startButton.performClick();
-            showPanel(true);
-        });
+        play.setOnClickListener(v->launch("battle"));
         sea.addView(play,dp(226),dp(65));
         TextView hint=badge("Dos teléfonos · Una misma red Wi-Fi",13);
         hint.setPadding(0,dp(10),0,dp(14));
         sea.addView(hint);
         LinearLayout nav=new LinearLayout(this);
         nav.setPadding(dp(5),dp(5),dp(5),dp(5));
-        tab(nav,"🎮\nJuegos",false,v->showPanel(false));
-        tab(nav,"⚔️\nDuelo",true,v->play.performClick());
-        tab(nav,"🃏\nColección",false,v->{
-            if(server==null) toggleServer();
-            if(server==null) showPanel(true); else openLocalGuest();
-        });
+        tab(nav,"🃏\nCartas",false,v->launch("album"));
+        tab(nav,"📚\nMazos",false,v->launch("decks"));
+        tab(nav,"⚔️\nBatalla",true,v->launch("battle"));
         tab(nav,"📡\nSala",false,v->showPanel(true));
+        tab(nav,"＋\nMás",false,v->showPanel(false));
         world.addView(nav,-1,dp(74));
         frame.addView(settings);
         setContentView(frame);
@@ -240,7 +209,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         root.setBackgroundColor(BG);
         scroll.addView(root);
 
-        Button back=button("‹   Volver a la isla",PURPLE);
+        Button back=button("‹   Volver al inicio",PURPLE);
         back.setOnClickListener(v->showMap());
         root.addView(back);
         LinearLayout card = new LinearLayout(this);
@@ -272,7 +241,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         card.addView(copy);
         collectionButton = button("Entrar a jugar y ver colección", CYAN);
         collectionButton.setEnabled(false);
-        collectionButton.setOnClickListener(v -> openLocalGuest());
+        collectionButton.setOnClickListener(v -> launch("battle"));
         collectionButton.setTextColor(BG); card.addView(collectionButton);
 
         TextView help = text("Conecta los teléfonos a la misma Wi-Fi o al punto de acceso "
@@ -291,7 +260,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         gameParams.topMargin = dp(16);
         root.addView(gameCard, gameParams);
-        gameCard.addView(text("JUEGOS DISPONIBLES", 12, CYAN, true));
+        gameCard.addView(text("CARTAS Y MINIJUEGOS", 12, CYAN, true));
         Spinner gamePicker = games = new Spinner(this);
         ArrayAdapter<String> gameAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item,
@@ -299,6 +268,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                         "Duelo aleatorio de cartas", "Duelo de mazos"});
         gameAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         gamePicker.setAdapter(gameAdapter);
+        gamePicker.setSelection(3);
         gameCard.addView(gamePicker);
         Spinner packPicker = new Spinner(this);
         ArrayList<String> packLabels = new ArrayList<>();
@@ -331,6 +301,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 selectedRounds = new int[]{5, 10, 20}[position];
+                refreshTitle();
             }
 
             @Override
@@ -373,21 +344,21 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(22), 0, dp(8));
         root.addView(footer);
-        Button choose=button("Volver al mapa",PURPLE);
+        Button choose=button("Aplicar y volver",PURPLE);
         choose.setOnClickListener(v->showMap());
         gameCard.addView(choose);
         settings=scroll;
         buildMap();
     }
 
-    private void cycle(int index) {
-        games.setSelection(index);
-        selectGame(index);
+    private void refreshTitle() {
+        subtitle.setText("1 contra 1" + (selectedGame.equals("ttt") ? "" : "   •   "+selectedRounds+" rondas"));
+        play.setText(selectedGame.startsWith("cards")?"BATALLAR":"JUGAR");
     }
 
     private void selectGame(int position) {
         islandTitle.setText(labels[position]);
-        subtitle.setText((position+1)+" / 4   •   2 jugadores");
+
         String[] games = {"ttt", "rps", "cards", "cards-deck"};
         String[] titles = {"Tres en raya", "Piedra, papel o tijera",
                 "Duelo aleatorio de cartas", "Duelo de mazos"};
@@ -398,6 +369,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                 "Cada jugador debe seleccionar un mazo de cartas que posea en su colección."
         };
         selectedGame = games[position];
+        refreshTitle();
         gameTitle.setText(titles[position]);
         gameDescription.setText(descriptions[position]);
     }
@@ -412,50 +384,83 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
             roomCode.setText("");
             players.setText("Aún no hay jugadores conectados.");
             startButton.setEnabled(false);
-            roomInfo.setText("⚡ Local"); play.setText("EMPEZAR"); status.setText("La sala se ha cerrado.");
+            roomInfo.setText("⚡ Local");  status.setText("La sala se ha cerrado.");
             return;
         }
-        String ip = findLocalIpv4();
-        if (ip == null) {
-            status.setText("Conecta este teléfono a una Wi-Fi o activa un punto de acceso "
-                    + "para alojar la sala.");
-            return;
-        }
-        try {
-            server = new LocalGameServer(this, getAssets(), this, InetAddress.getByName(ip));
-            server.start();
-            String invite = "http://" + ip + ":" + server.getPort()
-                    + "/?key=" + server.getRoomKey();
-            roomInfo.setText("🟢 0"); play.setText("VER SALA"); hostButton.setText("Cerrar sala");
-            collectionButton.setEnabled(true);
-            address.setText(invite);
-            roomCode.setText("Código de sala: " + server.getRoomKey());
-            status.setText("Sala activa · Comparte el enlace con tus invitados.");
-            Toast.makeText(this, "Servidor local iniciado", Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            if (server != null) server.stop();
-            server = null;
-            collectionButton.setEnabled(false);
-            status.setText("No se pudo iniciar el servidor: " + e.getMessage());
-        }
-
+        startRoom(null);
     }
 
-    private void openLocalGuest() {
-        if (server == null || address.getText().length() == 0) return;
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address.getText().toString())));
-        } catch (Exception e) {
-            Toast.makeText(this, "No hay un navegador disponible para abrir la colección.",
-                    Toast.LENGTH_LONG).show();
+    private boolean loading;
+    private void launch(String page) {
+        if(server==null) startRoom(page);
+        else openPlayer(page);
+    }
+
+    private void startRoom(String page) {
+        if(loading) return;
+        String network=findLocalIpv4();
+        boolean solo=network==null;
+        if(solo && (page==null || page.equals("battle"))){
+            showPanel(true);
+            status.setText("Conecta ambos teléfonos a la misma Wi-Fi o activa un punto de acceso.");
+            return;
         }
+        String ip=solo?"127.0.0.1":network;
+        loading=true;
+        hostButton.setEnabled(false);
+        play.setText("CARGANDO…");
+        status.setText("Preparando las cartas…");
+        new Thread(()->{
+            try {
+                LocalGameServer room=new LocalGameServer(this,getAssets(),this,InetAddress.getByName(ip));
+                room.start();
+                runOnUiThread(()->{
+                    if(isDestroyed() || isFinishing()){room.stop();return;}
+                    server=room;
+                    loading=false;
+                    refreshTitle();
+                    hostButton.setEnabled(true);
+                    hostButton.setText("Cerrar sala");
+                    collectionButton.setEnabled(true);
+                    roomInfo.setText(solo?"📚 Solo":"🟢 0");
+                    address.setText(solo?"":baseUrl(ip));
+                    roomCode.setText(solo?"Modo individual":"Código de sala: "+room.getRoomKey());
+                    status.setText(solo?"Conéctate a Wi-Fi y vuelve a abrir la sala para batallar.":"Comparte el enlace con tu rival.");
+                    if(page!=null) openPlayer(page);
+                });
+            }catch(Exception e){
+                runOnUiThread(()->{
+                    loading=false;
+                    refreshTitle();
+                    hostButton.setEnabled(true);
+                    showPanel(true);
+                    status.setText("No se pudo abrir la sala: "+e.getMessage());
+                });
+            }
+        },"duelora-catalog").start();
+    }
+
+    private String baseUrl(String ip){
+        return "http://"+ip+":"+server.getPort()+"/?key="+server.getRoomKey();
+    }
+
+    private void openPlayer(String page){
+        boolean solo=address.length()==0;
+        if(solo && page.equals("battle")){
+            if(findLocalIpv4()!=null){ toggleServer(); startRoom(page); }
+            else showPanel(true);
+            return;
+        }
+        Uri url=Uri.parse(solo?baseUrl("127.0.0.1"):address.getText().toString()).buildUpon()
+            .encodedFragment("host="+server.hostKey+"&page="+page+"&mode="+selectedGame+
+                "&rounds="+selectedRounds+"&pack="+selectedPack).build();
+        try {startActivity(new Intent(Intent.ACTION_VIEW,url));}
+        catch(Exception e){Toast.makeText(this,"Abre un navegador para jugar.",Toast.LENGTH_LONG).show();}
     }
 
     private void copyInvite() {
-        if (server == null || address.getText().length() == 0
-                || address.getText().toString().startsWith("No se")) {
-            Toast.makeText(this, "Primero crea una sala con una conexión Wi-Fi activa.",
-                    Toast.LENGTH_LONG).show();
+        if(server==null || address.length()==0){
+            Toast.makeText(this,"Necesitas una sala en Wi-Fi.",Toast.LENGTH_LONG).show();
             return;
         }
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -538,7 +543,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
             }
             players.setText(online + " conectado" + (online == 1 ? "" : "s")
                     + " · " + total + " en la sala");
-            roomInfo.setText("🟢 "+online); play.setText(online<2?"VER SALA":server.isAwaitingNextRound()?"SIGUIENTE":"EMPEZAR"); startButton.setEnabled(online >= 2);
+            roomInfo.setText("🟢 "+online);  startButton.setEnabled(online >= 2);
             if (message != null && !message.isEmpty()) {
                 status.setText(message);
             }

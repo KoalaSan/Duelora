@@ -52,18 +52,7 @@ class FakeWebSocket {
 }
 
 function createClient() {
-  const elements = new Map(["island", "avatars", "board", "name", "joinButton", "joinError",
-    "join", "room", "gameCard", "connection", "connectionDot", "roster", "scoreline",
-    "round", "notice", "drawButton", "throwButton", "packSearch", "morePacks",
-    "packSummary", "packList", "myCard", "revealedCards", "tttControls",
-    "rpsControls", "cardsControls", "gameHelp", "gameWebTitle", "collectionPanel",
-    "claimDaily", "openPack", "packReveal", "packOdds", "collectionSearch",
-    "collectionStatus", "collectionPack", "previousCollection", "nextCollection",
-    "saveDeck", "autoDeck", "exportProfile", "importProfileFile", "importDeckFile",
-    "packCount", "profileLevel", "profileCards", "profileCoins", "profileDust", "profileXp",
-    "profileMatches", "profileAchievements",
-    "collectionError", "collectionList", "collectionPageLabel", "deckName",
-    "deckSize", "deckDuplicates", "deckPicked", "deckList"].map(id => [id, new Element()]));
+  const elements = new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g), match=>[match[1],new Element()]));
   const storage = new Map();
   const document = {
     getElementById: id => elements.get(id),
@@ -216,4 +205,41 @@ test("collection view requests a bounded page and renders server-owned profile d
   assert.equal(elements.get("collectionList").children.length, 1);
   assert.equal(elements.get("collectionList").children[0].children[0].textContent,
     "Example Hero");
+});
+
+test("every fixed control exists exactly once in the shipped HTML",()=>{
+  const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
+  assert.equal(new Set(ids).size,ids.length);
+  for(const [,id] of clientSource.matchAll(/\$\("([^"]+)"\)/g)) assert.ok(ids.includes(id),id);
+});
+
+test("starter deck is saved then explicitly equipped before the host starts",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Sol";
+  e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);
+  ws.open();
+  ws.receive({type:"welcome",id:"a",host:true,room:"ABC234"});
+  ws.receive({type:"decks",decks:[]});
+  assert.equal(e.get("startBattle").disabled,true);
+  e.get("quick").dispatch("click");
+  assert.equal(ws.sent.at(-1).type,"auto_deck");
+  const cards=Array.from({length:10},(_,i)=>"WQ"+(i+1));
+  ws.receive({type:"deck_suggestion",cards});
+  const save=ws.sent.at(-1);
+  assert.equal(save.type,"save_deck");
+  assert.deepEqual(save.cards,cards);
+  const deck={id:save.deckId,name:save.name,cards};
+  ws.receive({type:"decks",decks:[deck]});
+  assert.equal(ws.sent.at(-1).type,"select_deck");
+  ws.receive({type:"decks",decks:[deck],selected:deck.id});
+  ws.receive({type:"state",players:["a","b"].map(id=>({id,online:true,deckSelected:true})),game:{started:false}});
+  assert.equal(e.get("startBattle").disabled,false);
+  e.get("startBattle").dispatch("click");
+  assert.equal(ws.sent.at(-1).mode,"cards-deck");
+  assert.equal(ws.sent.at(-1).type,"host_start");
+  e.get("toDecks").dispatch("click");
+  assert.equal(e.get("builder").classList.contains("hidden"),false);
+  e.get("picks").children[0].dispatch("click");
+  assert.equal(e.get("picks").children.length,9);
 });

@@ -36,3 +36,8 @@ Repository: https://github.com/KoalaSan/Duelora
 
 ## 0.3.1 · Isla de Duelora
 Mapa nativo con selección de los cuatro modos, sala y acceso a la colección. Invitados con fondo local protegido por la clave de sala. 4 pruebas Node superadas. La JVM del teléfono falla al iniciar, compilación delegada a Actions. Pendiente comprobar en dispositivos.
+
+## 0.4.0 · Multiverse
+El modo inicial es Duelo de mazos. Accesos Cartas, Mazos, Batalla y Sala. Los minijuegos están en Más. El anfitrión usa el mismo cliente de navegador que los invitados, con un secreto de sala independiente para iniciar rondas. Solo se comparte el enlace sin fragmento. Usar redes de confianza, el HTTP local no cifra el tráfico.
+El cliente tiene 6 pruebas Node, incluida la creación y selección del mazo inicial. Pendiente probar dos teléfonos y Safari. Ilustración de portada original, el catálogo actual usa fichas sin retrato.
+El APK multiverse de CI tiene un identificador de instalación separado para convivir con una firma anterior. No comparte la base de datos. Exportar el perfil antes de cambiar de instalación e importarlo en Sobres. Las compilaciones de rama no tienen clave de firma estable.
