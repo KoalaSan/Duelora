@@ -77,6 +77,16 @@ final class LocalGameServer {
     final String hostKey = randomToken();
     private final android.content.SharedPreferences owner;
     private String ownerId;
+    private static final String CPU="training";
+    private boolean practice(){return bindAddress.isLoopbackAddress();}
+    private void addOpponent(){
+        Player cpu=new Player(CPU);
+        cpu.name="Nova · CPU";
+        cpu.avatar=3;
+        cpu.online=true;
+        players.put(CPU,cpu);
+        selectedDecks.put(CPU,CPU);
+    }
     private int matchNumber;
     private int[] board = new int[9];
     private int[] rpsChoices = {-1, -1};
@@ -179,7 +189,7 @@ final class LocalGameServer {
                     }
                     try {
                         JSONArray firstIds = collectionStore.deckCards(first.id, firstDeck);
-                        JSONArray secondIds = collectionStore.deckCards(second.id, secondDeck);
+                        JSONArray secondIds = CPU.equals(second.id) ? firstIds : collectionStore.deckCards(second.id, secondDeck);
                         if (!CollectionStore.isDeckSize(firstIds.length())
                                 || !CollectionStore.isDeckSize(secondIds.length())) {
                             notifyRoom("Un mazo seleccionado ya no es válido.");
@@ -222,6 +232,15 @@ final class LocalGameServer {
             winnerId = null;
             turnId = "ttt".equals(gameType)
                     ? gamePlayers[random.nextBoolean() ? 0 : 1] : null;
+            if(practice()){
+                if("ttt".equals(gameType)) turnId=ownerId;
+                if("rps".equals(gameType)) rpsChoices[1]=random.nextInt(3);
+                if(isCardGame()){
+                    roundCards[1]="cards-deck".equals(gameType)
+                        ? battleDecks.get(1).get((round-1)%battleDecks.get(1).size()) : randomCard();
+                    hasDrawn[1]=hasThrown[1]=true;
+                }
+            }
             String notice;
             if ("ttt".equals(gameType)) {
                 notice = "¡Tres en raya! " + playerName(turnId) + " empieza.";
@@ -472,6 +491,7 @@ final class LocalGameServer {
                 return;
             }
             synchronized (roomLock) {
+                if(!running.get()) return;
                 if ("join".equals(type)) {
                     if (client.id != null) {
                         client.send(error("Este navegador ya está unido a la sala."));
@@ -546,6 +566,7 @@ final class LocalGameServer {
         String requestedId = message.optString("id", "");
         client.host=hostKey.equals(message.optString("host",""))
                 && client.socket.getInetAddress().equals(bindAddress);
+        if(practice() && !client.host){ client.close(); return; }
         String token=message.optString("profileToken","");
         if(client.host && owner.contains("id")){
             requestedId=owner.getString("id","");
@@ -580,6 +601,7 @@ final class LocalGameServer {
         client.id = player.id;
         if(client.host){
             ownerId=player.id;
+            if(practice() && !players.containsKey(CPU)) addOpponent();
             owner.edit().putString("id",ownerId)
                 .putString("token",collectionStore.profileToken(ownerId)).apply();
         }
@@ -615,6 +637,11 @@ final class LocalGameServer {
             return;
         }
         board[cell] = client.id.equals(gamePlayers[0]) ? 1 : 2;
+        if(practice() && winner()==0 && !isDraw()){
+            List<Integer> free=new ArrayList<>();
+            for(int i=0;i<board.length;i++) if(board[i]==0) free.add(i);
+            board[free.get(random.nextInt(free.size()))]=2;
+        }
         int winner = winner();
         if (winner != 0) {
             gameOver = true;
@@ -631,7 +658,7 @@ final class LocalGameServer {
             awardRound(null);
             broadcastState("Empate · +50 puntos para cada jugador.");
         } else {
-            turnId = client.id.equals(gamePlayers[0]) ? gamePlayers[1] : gamePlayers[0];
+            turnId = practice() ? ownerId : client.id.equals(gamePlayers[0]) ? gamePlayers[1] : gamePlayers[0];
             broadcastState("Turno de " + playerName(turnId) + ".");
         }
     }
@@ -759,6 +786,7 @@ final class LocalGameServer {
 
     private void awardRound(String winnerId) {
         for (String id : gamePlayers) {
+            if(CPU.equals(id)) continue;
             boolean won = id.equals(winnerId);
             int coins = winnerId == null ? 25 : won ? 50 : 15;
             int xp = winnerId == null ? 50 : won ? 100 : 25;
@@ -1208,6 +1236,7 @@ final class LocalGameServer {
             }
             state.put("players", roster);
             JSONObject game = new JSONObject();
+            game.put("practice",practice());
             game.put("type", gameType);
             game.put("match",matchNumber);
             game.put("catalogHash", catalogHash);
@@ -1267,7 +1296,7 @@ final class LocalGameServer {
     private List<Player> onlinePlayers() {
         List<Player> online = new ArrayList<>();
         for (Player player : players.values()) {
-            if (player.online && player.connection != null) {
+            if (player.online && (player.connection != null || CPU.equals(player.id))) {
                 online.add(player);
             }
         }

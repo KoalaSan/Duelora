@@ -98,6 +98,122 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         row.addView(t,new LinearLayout.LayoutParams(0,-1,1));
     }
 
+    private android.widget.FrameLayout frame;
+    private LinearLayout gameScreen;
+    private android.webkit.WebView web;
+    private android.webkit.ValueCallback<Uri[]> files;
+    private String exportData;
+    private TextView hint;
+
+    private void leavePlayer(){
+        if(web==null) return;
+        frame.removeView(gameScreen);
+        gameScreen.removeView(web);
+        web.stopLoading();
+        web.destroy();
+        web=null;
+        gameScreen=null;
+    }
+
+    private void joinInvite(String input){
+        String url=input.trim();
+        if(!url.matches("http://[0-9.]{7,15}:[0-9]{1,5}/[?]key=[A-Z2-9]{6}")){
+            status.setText("Pega el enlace completo de invitación, incluido el código.");
+            return;
+        }
+        Uri uri=Uri.parse(url);
+        try{
+            if(uri.getPort()<1||uri.getPort()>65535||!InetAddress.getByName(uri.getHost()).isSiteLocalAddress())
+                throw new IllegalArgumentException();
+        }catch(Exception e){status.setText("Usa una dirección privada de tu Wi-Fi.");return;}
+        if(address.length()>0){
+            status.setText("Desactiva tu servidor antes de unirte a otro.");
+            return;
+        }
+        showPlayer(uri,false);
+    }
+
+    private void showPlayer(Uri url,boolean local){
+        leavePlayer();
+        gameScreen=new LinearLayout(this);
+        gameScreen.setOrientation(LinearLayout.VERTICAL);
+        gameScreen.setBackgroundColor(BG);
+        LinearLayout bar=new LinearLayout(this);
+        tab(bar,"‹ Inicio",false,v->{leavePlayer();showMap();});
+        bar.addView(badge(!local?"Invitado":address.length()==0?"Individual":"Anfitrión",14),
+                new LinearLayout.LayoutParams(0,-1,1));
+        tab(bar,"Servidor",false,v->{leavePlayer();showPanel(true);});
+        gameScreen.addView(bar,-1,dp(52));
+        web=new android.webkit.WebView(this);
+        web.setBackgroundColor(BG);
+        android.webkit.WebSettings config=web.getSettings();
+        config.setAllowFileAccess(false);
+        config.setAllowContentAccess(false);
+        config.setDomStorageEnabled(true);
+        config.setJavaScriptEnabled(true);
+        config.setUserAgentString(config.getUserAgentString()+" DueloraApp/1");
+        web.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView w,android.webkit.WebResourceRequest req){
+                return true;
+            }
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView w,android.webkit.WebResourceRequest req){
+                Uri u=req.getUrl();
+                if("http".equals(u.getScheme()) && url.getAuthority().equals(u.getAuthority())) return null;
+                return new android.webkit.WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onReceivedError(android.webkit.WebView w,android.webkit.WebResourceRequest req,android.webkit.WebResourceError err){
+                if(req.isForMainFrame() && web==w){
+                    Toast.makeText(MainActivity.this,"No se pudo conectar. Comprueba la red y el enlace de sala.",Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        web.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public boolean onShowFileChooser(android.webkit.WebView w,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(files!=null) return false;
+                files=cb;
+                try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"),41);}
+                catch(Exception e){files=null;cb.onReceiveValue(null);}
+                return true;
+            }
+            @Override public boolean onJsPrompt(android.webkit.WebView w,String origin,String message,String data,android.webkit.JsPromptResult result){
+                if(!"duelora-export".equals(message)||data==null||data.length()>2100000||exportData!=null){
+                    result.cancel();return true;
+                }
+                try{
+                    JSONObject json=new JSONObject(data);
+                    String name=json.getString("name").replaceAll("[^A-Za-z0-9._-]","_");
+                    exportData=json.getJSONObject("value").toString();
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                        .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,name),42);
+                    result.confirm("ok");
+                }catch(Exception e){exportData=null;result.cancel();}
+                return true;
+            }
+        });
+        gameScreen.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        frame.addView(gameScreen);
+        web.loadUrl(url.toString());
+    }
+
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        Uri uri=result==RESULT_OK && data!=null?data.getData():null;
+        if(request==41 && files!=null){
+            files.onReceiveValue(uri==null?null:new Uri[]{uri});
+            files=null;
+        }
+        if(request==42 && exportData!=null){
+            String json=exportData;
+            exportData=null;
+            if(uri==null) return;
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                Toast.makeText(this,"Archivo guardado",Toast.LENGTH_SHORT).show();
+            }catch(Exception e){Toast.makeText(this,"No se pudo guardar el archivo",Toast.LENGTH_LONG).show();}
+        }
+    }
+
     private void showPanel(boolean room) {
         home.setVisibility(View.GONE);
         settings.setVisibility(View.VISIBLE);
@@ -112,12 +228,13 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
     }
 
     @Override public void onBackPressed() {
-        if (settings.getVisibility()==View.VISIBLE) showMap();
+        if(web!=null){leavePlayer();showMap();}
+        else if (settings.getVisibility()==View.VISIBLE) showMap();
         else super.onBackPressed();
     }
 
     private void buildMap() {
-        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame = new android.widget.FrameLayout(this);
         frame.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
@@ -141,7 +258,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         count.setContentDescription(catalogCardCount()+" cartas en el catálogo");
         count.setOnClickListener(v->launch("album"));
         top.addView(count);
-        roomInfo = badge("⚡ Local",14);
+        roomInfo = badge("Solo",14);
         roomInfo.setOnClickListener(v->showPanel(true));
         top.addView(roomInfo);
         world.addView(top,-1,dp(56));
@@ -184,7 +301,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         play.setElevation(dp(6));
         play.setOnClickListener(v->launch("battle"));
         sea.addView(play,dp(226),dp(65));
-        TextView hint=badge("Dos teléfonos · Una misma red Wi-Fi",13);
+        hint=badge("Individual · Entrena contra Nova",13);
         hint.setPadding(0,dp(10),0,dp(14));
         sea.addView(hint);
         LinearLayout nav=new LinearLayout(this);
@@ -192,7 +309,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         tab(nav,"🃏\nCartas",false,v->launch("album"));
         tab(nav,"📚\nMazos",false,v->launch("decks"));
         tab(nav,"⚔️\nBatalla",true,v->launch("battle"));
-        tab(nav,"📡\nSala",false,v->showPanel(true));
+        tab(nav,"📡\nServidor",false,v->showPanel(true));
         tab(nav,"＋\nMás",false,v->showPanel(false));
         world.addView(nav,-1,dp(74));
         frame.addView(settings);
@@ -222,10 +339,10 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         root.addView(card, cardParams);
 
         card.addView(text("SALA LOCAL", 12, CYAN, true));
-        status = text("Tu teléfono será el anfitrión de la partida.", 17, Color.WHITE, true);
+        status = text("Servidor apagado. Actívalo para recibir invitados por Wi-Fi.", 17, Color.WHITE, true);
         status.setPadding(0, dp(12), 0, dp(12));
         card.addView(status);
-        hostButton = button("Crear sala local", PURPLE);
+        hostButton = button("Activar modo servidor", PURPLE);
         hostButton.setOnClickListener(v -> toggleServer());
         card.addView(hostButton);
 
@@ -244,8 +361,16 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
         collectionButton.setOnClickListener(v -> launch("battle"));
         collectionButton.setTextColor(BG); card.addView(collectionButton);
 
+        android.widget.EditText invite=new android.widget.EditText(this);
+        invite.setHint("Pega el enlace de otra sala");
+        invite.setSingleLine(true);
+        invite.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        card.addView(invite);
+        Button join=button("Unirme como jugador",PURPLE);
+        join.setOnClickListener(v->joinInvite(invite.getText().toString()));
+        card.addView(join);
         TextView help = text("Conecta los teléfonos a la misma Wi-Fi o al punto de acceso "
-                + "de otro teléfono. En el invitado, abre el enlace en Safari o Chrome. "
+                + "de otro teléfono. Pega el enlace aquí o ábrelo en Safari o Chrome. Usa solo redes de confianza. "
                 + "Si usas un punto de acceso, actívalo manualmente en Ajustes; algunos "
                 + "bloquean la comunicación entre dispositivos.", 14,
                 Color.rgb(190, 190, 208), false);
@@ -375,16 +500,23 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
     }
 
     private void toggleServer() {
+        if(loading) return;
+        if(server!=null && address.length()==0){
+            if(findLocalIpv4()==null){status.setText("Conecta el Wi-Fi o activa tu punto de acceso.");return;}
+            server.stop();
+            server=null;
+        }
         if (server != null) {
             server.stop();
             server = null;
-            hostButton.setText("Crear sala local");
+            hint.setText("Individual · Entrena contra Nova");
+            hostButton.setText("Activar modo servidor");
             collectionButton.setEnabled(false);
             address.setText("");
             roomCode.setText("");
             players.setText("Aún no hay jugadores conectados.");
             startButton.setEnabled(false);
-            roomInfo.setText("⚡ Local");  status.setText("La sala se ha cerrado.");
+            roomInfo.setText("Solo");  status.setText("La sala se ha cerrado.");
             return;
         }
         startRoom(null);
@@ -398,9 +530,9 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
 
     private void startRoom(String page) {
         if(loading) return;
-        String network=findLocalIpv4();
-        boolean solo=network==null;
-        if(solo && (page==null || page.equals("battle"))){
+        boolean solo=page!=null;
+        String network=solo?null:findLocalIpv4();
+        if(!solo && network==null){
             showPanel(true);
             status.setText("Conecta ambos teléfonos a la misma Wi-Fi o activa un punto de acceso.");
             return;
@@ -420,12 +552,13 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
                     loading=false;
                     refreshTitle();
                     hostButton.setEnabled(true);
-                    hostButton.setText("Cerrar sala");
-                    collectionButton.setEnabled(true);
+                    hostButton.setText(solo?"Activar modo servidor":"Desactivar servidor");
+                    hint.setText(solo?"Individual · Entrena contra Nova":"Servidor activo · Duelo por Wi-Fi");
+                    collectionButton.setEnabled(!solo);
                     roomInfo.setText(solo?"📚 Solo":"🟢 0");
                     address.setText(solo?"":baseUrl(ip));
                     roomCode.setText(solo?"Modo individual":"Código de sala: "+room.getRoomKey());
-                    status.setText(solo?"Conéctate a Wi-Fi y vuelve a abrir la sala para batallar.":"Comparte el enlace con tu rival.");
+                    status.setText(solo?"Modo individual. Activa el servidor para invitar a otra persona.":"Comparte el enlace con tu rival.");
                     if(page!=null) openPlayer(page);
                 });
             }catch(Exception e){
@@ -446,16 +579,10 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
 
     private void openPlayer(String page){
         boolean solo=address.length()==0;
-        if(solo && page.equals("battle")){
-            if(findLocalIpv4()!=null){ toggleServer(); startRoom(page); }
-            else showPanel(true);
-            return;
-        }
         Uri url=Uri.parse(solo?baseUrl("127.0.0.1"):address.getText().toString()).buildUpon()
             .encodedFragment("host="+server.hostKey+"&page="+page+"&mode="+selectedGame+
                 "&rounds="+selectedRounds+"&pack="+selectedPack).build();
-        try {startActivity(new Intent(Intent.ACTION_VIEW,url));}
-        catch(Exception e){Toast.makeText(this,"Abre un navegador para jugar.",Toast.LENGTH_LONG).show();}
+        showPlayer(url,true);
     }
 
     private void copyInvite() {
@@ -543,7 +670,8 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
             }
             players.setText(online + " conectado" + (online == 1 ? "" : "s")
                     + " · " + total + " en la sala");
-            roomInfo.setText("🟢 "+online);  startButton.setEnabled(online >= 2);
+            if(address.length()==0) return;
+            roomInfo.setText("🟢 "+online); startButton.setEnabled(online >= 2);
             if (message != null && !message.isEmpty()) {
                 status.setText(message);
             }
@@ -585,6 +713,7 @@ public class MainActivity extends Activity implements LocalGameServer.Listener {
             server.stop();
             server = null;
         }
+        leavePlayer();
         super.onDestroy();
     }
 

@@ -50,17 +50,6 @@ jobs:
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
           export SDK_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
           bash ./build-apk.sh .
-      - name: Build side-by-side Multiverse APK for testing without replacing older installs
-        run: |
-          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-          export SDK_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
-          variant="$RUNNER_TEMP/multiverse"
-          mkdir -p "$variant"
-          cp -r AndroidManifest.xml app.properties assets java res "$variant/"
-          sed -i 's/package="com.buddyapps.duelora"/package="com.buddyapps.duelora.multiverse"/;s/android:name=".MainActivity"/android:name="com.buddyapps.duelora.MainActivity"/;s/android:label="Duelora"/android:label="Duelora Multiverse"/' "$variant/AndroidManifest.xml"
-          sed -i 's/duelora_/duelora_mv_/g' "$variant/assets/index.html"
-          bash ./build-apk.sh "$variant"
-          cp "$variant/build/app.apk" build/multiverse.apk
       - name: Create standalone project ZIP
         run: |
           python3 - <<'PY'
@@ -77,10 +66,11 @@ jobs:
           name: duelora-android
           path: |
             build/app.apk
-            build/multiverse.apk
             duelora-project.zip
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/duelora-v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/app.apk duelora-project.zip --generate-notes
+        run: |
+          cp build/app.apk Duelora-Play.apk
+          gh release create "$GITHUB_REF_NAME" Duelora-Play.apk duelora-project.zip --title "Duelora Play ${GITHUB_REF_NAME#duelora-v}" --notes "Juego dentro de Android, entrenamiento individual, servidor Wi-Fi opcional e icono nuevo. Instalación independiente. Importa tu perfil desde Sobres."

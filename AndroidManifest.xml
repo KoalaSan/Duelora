@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.buddyapps.duelora">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.buddyapps.duelora.play">
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="Duelora" android:icon="@drawable/duelora_icon"
+    <application android:label="Duelora Play" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher" android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name="com.buddyapps.duelora.MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

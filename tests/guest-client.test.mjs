@@ -243,3 +243,18 @@ test("starter deck is saved then explicitly equipped before the host starts",()=
   e.get("picks").children[0].dispatch("click");
   assert.equal(e.get("picks").children.length,9);
 });
+
+test("practice lobby offers training with Nova and explains the shuffled deck",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Luz";
+  e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);
+  ws.open();
+  ws.receive({type:"welcome",id:"a",host:true,room:"ABC234"});
+  ws.receive({type:"decks",decks:[{id:"d",name:"Mi mazo",cards:[]}],selected:"d"});
+  ws.receive({type:"state",players:["a","training"].map(id=>({id,online:true,deckSelected:true})),game:{practice:true,started:false}});
+  assert.equal(e.get("startBattle").disabled,false);
+  assert.match(e.get("startBattle").textContent,/Nova/);
+  assert.match(e.get("gameHelp").textContent,/barajada/);
+  assert.match(e.get("connection").textContent,/Individual/);
+});

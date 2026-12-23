@@ -22,3 +22,5 @@ The optional `ark-creatures` catalog pack contains creature-name and category me
 - assets/island.png — ilustración original generada para Duelora con OpenAI.
 
 - assets/duel.png — portada original de criaturas prehistóricas generada con OpenAI para Duelora.
+
+- res/drawable-nodpi/duelora_cards.png — icono original de Duelora Play generado con OpenAI.

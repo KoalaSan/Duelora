@@ -41,3 +41,8 @@ Mapa nativo con selección de los cuatro modos, sala y acceso a la colección. I
 El modo inicial es Duelo de mazos. Accesos Cartas, Mazos, Batalla y Sala. Los minijuegos están en Más. El anfitrión usa el mismo cliente de navegador que los invitados, con un secreto de sala independiente para iniciar rondas. Solo se comparte el enlace sin fragmento. Usar redes de confianza, el HTTP local no cifra el tráfico.
 El cliente tiene 6 pruebas Node, incluida la creación y selección del mazo inicial. Pendiente probar dos teléfonos y Safari. Ilustración de portada original, el catálogo actual usa fichas sin retrato.
 El APK multiverse de CI tiene un identificador de instalación separado para convivir con una firma anterior. No comparte la base de datos. Exportar el perfil antes de cambiar de instalación e importarlo en Sobres. Las compilaciones de rama no tienen clave de firma estable.
+
+## 0.5.0 · Duelora Play
+Nueva instalación com.buddyapps.duelora.play para permitir actualizaciones con una firma de publicación estable. Las dos compilaciones anteriores se firmaron con claves temporales. Para conservar cartas y mazos, exportar el perfil antiguo e importarlo desde Sobres.
+El cliente compartido se ejecuta en una WebView dentro de Android. Individual enlaza solo a 127.0.0.1 y juega contra Nova. Activar modo servidor cambia a una sala Wi-Fi, reinicia la partida y conserva el perfil del anfitrión. Desactivar cierra la sala. Se puede entrar mediante enlace de IP privada desde Servidor o desde Safari y Chrome. Usar solo redes y anfitriones de confianza.
+Siete pruebas automatizadas del cliente. Pendiente comprobar entrenamientos, importación de perfiles y partidas en dispositivos físicos.

@@ -316,6 +316,7 @@
     $("startBattle").disabled=ready<2||(needs&&!equipped)||!!game.paused;
     $("startBattle").textContent=online.length<2?"Esperando rival…":needs&&ready<2?"Mazos listos · "+ready+"/2":live?"Siguiente ronda":"Batallar";
     if(!live) $("gameWebTitle").textContent=title();
+    if(game.practice && !live && !$("startBattle").disabled) $("startBattle").textContent="Entrenar contra Nova";
   }
   $("invite").addEventListener("click",()=>$("invite").select());
   $("equip").addEventListener("click",()=>view("decks"));
@@ -425,6 +426,7 @@
     playerId = localStorage.getItem("duelora_player") || "";
     profileToken = localStorage.getItem("duelora_profile_token") || "";
   } catch (_) {}
+  if(secret && $("name").value && window.navigator?.userAgent?.includes("DueloraApp/1")) enterRoom();
   function connect(name) {
     const key = new URLSearchParams(location.search).get("key") || "";
     const url = "ws://" + location.host + "/ws?key=" + encodeURIComponent(key);
@@ -809,6 +811,10 @@
     $("collectionError").textContent = message.message || "Sobre abierto.";
   }
   function downloadJson(filename, data) {
+    if(window.navigator?.userAgent?.includes("DueloraApp/1")){
+      window.prompt("duelora-export",JSON.stringify({name:filename,value:data}));
+      return;
+    }
     const blob = new Blob([JSON.stringify(data)], {type: "application/json"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -827,7 +833,7 @@
       return;
     }
     downloadJson("duelora-profile-" + playerId.slice(0, 8) + ".json", await response.json());
-    $("collectionError").textContent = "Copia de perfil descargada. Guárdala fuera de Safari.";
+    $("collectionError").textContent = "Guarda el archivo de perfil para trasladarlo a otra instalación.";
   }
   async function importProfile(event) {
     const file = event.target.files && event.target.files[0];
@@ -879,7 +885,7 @@
     const game = state.game || {};
     refreshLobby();
     if(game.started && (game.match!==lastMatch || game.round!==activeRound)) view("battle");
-    if (game.match!==lastMatch || game.round !== activeRound) {
+    if ((lastMatch!==undefined && game.match!==lastMatch) || game.round !== activeRound) {
       lastMatch=game.match;
       activeRound = game.round || 0;
       privateCard = null;
@@ -887,6 +893,7 @@
       $("revealedCards").classList.add("hidden");
       $("revealedCards").replaceChildren();
     }
+    lastMatch=game.match;
     $("roster").replaceChildren();
     players.forEach(player => {
       const card = document.createElement("div");
@@ -935,7 +942,10 @@
       ? "Saca una carta en secreto y lánzala. Solo se revelan ambas cartas después de los dos lanzamientos."
       : type === "rps" ? "Elige en secreto; el servidor compara las dos jugadas cuando ambos han elegido."
         : "Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.";
-    if(!game.started) $("gameHelp").textContent="Preparad vuestros mazos o jugad al azar. Conectaos a la misma Wi-Fi y abrid el enlace del anfitrión.";
+    if(!game.started && game.practice) $("gameHelp").textContent=mode==="cards-deck"
+      ?"Entrena contra Nova. Usará una copia de tu mazo barajada por separado."
+      :"Entrena contra Nova en este dispositivo. El servidor de red está apagado.";
+    else if(!game.started) $("gameHelp").textContent="Preparad vuestros mazos o jugad al azar. Conectaos a la misma Wi-Fi y abrid el enlace del anfitrión.";
     const cells = $("board").querySelectorAll(".cell");
     if (type === "ttt") {
       (game.board || Array(9).fill(0)).forEach((value, i) => {
@@ -964,7 +974,7 @@
       }
     }
     const self = players.find(player => player.id === playerId);
-    $("connection").textContent = game.paused ? "Partida pausada · esperando reconexión"
+    $("connection").textContent = game.practice ? "Individual · Nova (CPU)" : game.paused ? "Partida pausada · esperando reconexión"
       : "En sala · " + players.filter(player => player.online).length + " conectados" +
         (self && self.symbol && type==="ttt" ? " · juegas con " + self.symbol : "") +
         (self && self.deckSelected ? " · mazo listo" : "");
