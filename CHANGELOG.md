@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.4
+- Added a standalone Android APK build script for local and GitHub Actions builds.
+
 ## 0.1.3
 - Restrict fallback interface selection to private IPv4 addresses.
 

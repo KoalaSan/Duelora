@@ -19,7 +19,7 @@ The Android client intentionally uses plain Java and Android framework APIs so i
 
 ```sh
 bash "$HOME/.agents/skills/android-app/setup-toolchain.sh"
-bash "$HOME/.agents/skills/android-app/build-apk.sh" .
+bash ./build-apk.sh .
 ```
 
 The APK is written to `build/app.apk`. A GitHub Actions workflow builds the APK and a project ZIP on pushes to `main` and creates a release when a `duelora-v*` tag is pushed.
