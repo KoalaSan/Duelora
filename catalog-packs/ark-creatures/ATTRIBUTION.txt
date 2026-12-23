@@ -1,0 +1,6 @@
+ARK creature-name and category metadata adapted from ARK Wiki contributors.
+Source: https://ark.wiki.gg/ (individual source_url is stored per card).
+License: CC BY-NC-SA 4.0, where lawfully licensable: https://creativecommons.org/licenses/by-nc-sa/4.0/.
+ARK game assets and creature designs remain the property of their respective owners.
+No ARK screenshots, renders, official images, or supplied provisional emblems are included.
+Duelora statistics and editions are original game values, not official ARK attributes/variants.

@@ -1,0 +1,14 @@
+{
+  "id": "multiverso-wikidata",
+  "name": "Multiverso Wikidata",
+  "version": 1,
+  "category": "fictional-character",
+  "count": 10352,
+  "source": "Wikidata structured data",
+  "source_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+  "metadata_license": "CC0-1.0",
+  "images": "none; text-only original card frame",
+  "dedupe_key": "wikidata QID; name-only deduplication is not used",
+  "enabled": true,
+  "offline": true
+}

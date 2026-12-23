@@ -55,6 +55,39 @@
     .notice { min-height: 28px; text-align: center; font-weight: 700; color: var(--cyan); }
     .help { font-size: .84rem; }
     .error { color: #ff91b4; min-height: 22px; }
+    .card-face { max-width: 360px; margin: 18px auto; padding: 18px; border: 1px solid #8257ff77; border-radius: 20px; background: linear-gradient(145deg, #29204b, #11111d 70%); text-align: center; }
+    .card-face img { width: min(100%, 230px); max-height: 180px; object-fit: contain; }
+    .card-face h3 { margin: 10px 0 5px; font-size: 1.35rem; }
+    .card-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
+    .game-actions, .choice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .game-actions button, .choice-actions button { flex: 1; min-width: 120px; }
+    .card-action { background: var(--cyan); color: var(--bg); }
+    .revealed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .pack-note { border: 1px solid #ffffff16; background: #11111d; border-radius: 14px; padding: 12px; color: var(--muted); font-size: .85rem; }
+    .pack-list { display: grid; gap: 8px; margin: 10px 0 16px; }
+    .pack-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: #11111d; border-radius: 12px; }
+    .pack-row button { min-height: 38px; padding: 7px 10px; font-size: .82rem; }
+    .pack-search { margin: 12px 0 6px; }
+    .profile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0; }
+    .profile-stat { padding: 12px; border-radius: 14px; background: #11111d; }
+    .profile-stat strong { display: block; color: var(--cyan); font-size: 1.15rem; }
+    .profile-stat small { color: var(--muted); }
+    .collection-toolbar { display: grid; gap: 8px; margin: 14px 0; }
+    .collection-toolbar select, .deck-tools select { width: 100%; padding: 12px; border-radius: 12px; color: var(--text); background: #11111d; border: 1px solid #ffffff25; font: inherit; }
+    .collection-list, .deck-list { display: grid; gap: 8px; margin: 12px 0; }
+    .collection-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px; border-radius: 14px; background: #11111d; }
+    .collection-row small { display: block; color: var(--muted); }
+    .collection-row button { min-height: 38px; padding: 7px 10px; }
+    .pager, .deck-tools, .collection-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pager button, .collection-actions button { flex: 1; }
+    .deck-tools input { flex: 1; min-width: 140px; }
+    .deck-builder { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ffffff1a; }
+    .deck-picked { color: var(--cyan); font-size: .9rem; }
+    .collection-error { min-height: 22px; color: #ff91b4; font-size: .9rem; }
+    .rarity-comun { border-color: #ffffff2a; }
+    .rarity-rara { border-color: #22d3ee88; }
+    .rarity-epica { border-color: #8257ff; box-shadow: 0 0 16px #8257ff22; }
+    .rarity-legendaria, .rarity-mitica { border-color: #ff4d8d; box-shadow: 0 0 18px #ff4d8d22; }
     @media (min-width: 600px) { main { padding-top: 40px; } .card { padding: 24px; } }
     @media (prefers-reduced-motion: no-preference) { .card { animation: rise .35s ease-out both; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } } }
   </style>
@@ -78,12 +111,100 @@
     <div class="roster" id="roster" aria-live="polite"></div>
   </section>
   <section class="card hidden" id="gameCard">
-    <div class="game-top"><h2>Tres en raya</h2><span class="pill" id="round">Ronda 0</span></div>
-    <p class="help">Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.</p>
+    <div class="game-top"><h2 id="gameWebTitle">Tres en raya</h2><span class="pill" id="round">Ronda 0</span></div>
+    <p class="help" id="gameHelp">Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.</p>
     <p class="scoreline" id="scoreline"></p>
     <div class="notice" id="notice" aria-live="polite">Espera a que el anfitrión inicie la partida.</div>
-    <div class="board" id="board" role="grid" aria-label="Tablero de tres en raya"></div>
+    <div id="tttControls">
+      <div class="board" id="board" role="grid" aria-label="Tablero de tres en raya"></div>
+    </div>
+    <div class="hidden" id="rpsControls">
+      <div class="choice-actions" aria-label="Elige piedra, papel o tijera">
+        <button type="button" data-choice="0">✊ Piedra</button>
+        <button type="button" data-choice="1">✋ Papel</button>
+        <button type="button" data-choice="2">✌️ Tijera</button>
+      </div>
+    </div>
+    <div class="hidden" id="cardsControls">
+      <div class="pack-note" id="packSummary">Cargando catálogo local…</div>
+      <label for="packSearch">Paquetes disponibles en esta sala</label>
+      <input class="pack-search" id="packSearch" placeholder="Filtrar por franquicia" autocomplete="off">
+      <div class="pack-list" id="packList"></div>
+      <button type="button" class="hidden" id="morePacks">Mostrar más paquetes</button>
+      <div class="card-face hidden" id="myCard"></div>
+      <div class="revealed-grid hidden" id="revealedCards"></div>
+      <div class="game-actions">
+        <button type="button" id="drawButton">Sacar carta</button>
+        <button type="button" class="card-action" id="throwButton" disabled>Lanzar</button>
+      </div>
+    </div>
     <p class="help">Si pierdes la conexión, vuelve a cargar este enlace: tu jugador y el marcador se recuperan en este dispositivo.</p>
+  </section>
+  <section class="card hidden" id="collectionPanel" aria-labelledby="collectionTitle">
+    <div class="game-top"><h2 id="collectionTitle">Colección y progreso</h2><span class="pill" id="collectionLevel">Nivel 1</span></div>
+    <p class="help">Tu progreso se guarda en el anfitrión local. El navegador recibe solo las cartas de cada página.</p>
+    <div class="profile-grid">
+      <div class="profile-stat"><strong id="profileCards">0 / 0</strong><small>Cartas únicas</small></div>
+      <div class="profile-stat"><strong id="profileCoins">0</strong><small>Monedas</small></div>
+      <div class="profile-stat"><strong id="profileDust">0</strong><small>Materiales</small></div>
+      <div class="profile-stat"><strong id="profileXp">0 XP</strong><small>Experiencia</small></div>
+      <div class="profile-stat"><strong id="profileMatches">0 · 0</strong><small>Partidas · victorias</small></div>
+    </div>
+    <div class="collection-actions">
+      <button type="button" id="claimDaily">Recompensa diaria</button>
+        <select id="packCount" aria-label="Cantidad de sobres">
+          <option value="1">1 sobre</option><option value="5">5 sobres</option>
+          <option value="10">10 sobres</option>
+        </select>
+        <button type="button" class="card-action" id="openPack">Abrir sobre · 100 monedas</button>
+    </div>
+      <p class="help" id="profileAchievements"></p>
+    <div class="revealed-grid hidden" id="packReveal" aria-live="polite"></div>
+    <p class="help" id="packOdds">Probabilidades por carta: cargando… · Protección: una épica o superior cada 10 cartas sin premio.</p>
+    <div class="collection-actions">
+      <button type="button" id="exportProfile">Exportar perfil</button>
+      <label class="pack-row" for="importProfileFile">Importar perfil JSON<input type="file" id="importProfileFile" accept="application/json,.json"></label>
+    </div>
+    <div class="collection-toolbar">
+      <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
+      <select id="collectionStatus" aria-label="Filtrar posesión">
+        <option value="owned">Mis cartas</option>
+        <option value="missing">Pendientes</option>
+        <option value="all">Todas</option>
+      </select>
+      <select id="collectionPack" aria-label="Filtrar franquicia">
+        <option value="">Todas las franquicias</option>
+      </select>
+    </div>
+    <div class="collection-list" id="collectionList" aria-live="polite"></div>
+    <p class="collection-error" id="collectionError" role="status"></p>
+    <div class="pager">
+      <button type="button" id="previousCollection">Anterior</button>
+      <span class="pill" id="collectionPageLabel">Página 1</span>
+      <button type="button" id="nextCollection">Siguiente</button>
+    </div>
+    <div class="deck-builder">
+      <h2>Mazos personalizados</h2>
+      <p class="help">Elige 10, 20, 30 o 40 cartas que poseas. Máximo configurable: 1–4 copias por carta.</p>
+      <div class="deck-tools">
+        <input id="deckName" maxlength="32" placeholder="Nombre del mazo">
+        <select id="deckSize" aria-label="Tamaño del mazo">
+          <option value="10">10 cartas</option><option value="20">20 cartas</option>
+          <option value="30">30 cartas</option><option value="40">40 cartas</option>
+        </select>
+        <select id="deckDuplicates" aria-label="Límite de duplicados">
+          <option value="1">1 copia</option><option value="2" selected>2 copias</option>
+          <option value="3">3 copias</option><option value="4">4 copias</option>
+        </select>
+      </div>
+      <p class="deck-picked" id="deckPicked">Mazo vacío</p>
+      <div class="collection-actions">
+        <button type="button" id="autoDeck">Crear equilibrado</button>
+        <button type="button" class="card-action" id="saveDeck">Guardar mazo</button>
+      </div>
+      <label class="pack-row" for="importDeckFile">Importar mazo JSON<input type="file" id="importDeckFile" accept="application/json,.json"></label>
+      <div class="deck-list" id="deckList"></div>
+    </div>
   </section>
 </main>
 <script>
@@ -92,6 +213,11 @@
   const faces = ["🦊", "🐼", "🐸", "🐯", "🐙", "🦄", "🐧", "🐨"];
   const $ = id => document.getElementById(id);
   let avatar = 0, socket, playerId = "", state, sequence = 0, reconnectDelay = 700, intentionalClose = false;
+  let privateCard = null, activeRound = 0, installedPacks = [], shownPackLimit = 30;
+  let profile = null, deckRows = [], selectedDeckCards = [], editingDeckId = "";
+  let collectionOffset = 0, collectionHasMore = false, collectionPage = [];
+  const cardById = new Map();
+  let profileToken = "";
   const avatarBox = $("avatars");
   faces.forEach((face, index) => {
     const button = document.createElement("button");
@@ -116,6 +242,46 @@
   }
   $("joinButton").addEventListener("click", enterRoom);
   $("name").addEventListener("keydown", event => { if (event.key === "Enter") enterRoom(); });
+  document.querySelectorAll("[data-choice]").forEach(button => {
+    button.addEventListener("click", () => send({type: "choice", choice: Number(button.dataset.choice)}));
+  });
+  $("drawButton").addEventListener("click", () => send({type: "draw"}));
+  $("throwButton").addEventListener("click", () => send({type: "throw"}));
+  $("claimDaily").addEventListener("click", () => send({type: "claim_daily"}));
+  $("openPack").addEventListener("click", () => send({
+    type: "open_pack", pack: $("collectionPack").value || "*",
+    count: Number($("packCount").value || 1)
+  }));
+  $("packCount").addEventListener("change", () => {
+    const count = Number($("packCount").value || 1);
+    $("openPack").textContent = "Abrir " + count + (count === 1 ? " sobre" : " sobres") +
+      " · " + (100 * count) + " monedas";
+  });
+  let searchTimer = 0;
+  $("collectionSearch").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => requestCollection(0), 180);
+  });
+  $("collectionStatus").addEventListener("change", () => requestCollection(0));
+  $("collectionPack").addEventListener("change", () => requestCollection(0));
+  $("previousCollection").addEventListener("click", () => requestCollection(
+    Math.max(0, collectionOffset - 30)));
+  $("nextCollection").addEventListener("click", () => {
+    if (collectionHasMore) requestCollection(collectionOffset + 30);
+  });
+  $("saveDeck").addEventListener("click", saveCurrentDeck);
+  $("autoDeck").addEventListener("click", autoBuildDeck);
+  $("exportProfile").addEventListener("click", exportProfile);
+  $("importProfileFile").addEventListener("change", importProfile);
+  $("importDeckFile").addEventListener("change", importDeck);
+  $("packSearch").addEventListener("input", () => {
+    shownPackLimit = 30;
+    renderPackList($("packSearch").value.trim().toLocaleLowerCase());
+  });
+  $("morePacks").addEventListener("click", () => {
+    shownPackLimit += 30;
+    renderPackList($("packSearch").value.trim().toLocaleLowerCase());
+  });
   function enterRoom() {
     const name = $("name").value.trim();
     if (!name) { $("joinError").textContent = "Escribe un nombre para continuar."; $("name").focus(); return; }
@@ -124,7 +290,10 @@
     $("join").classList.add("hidden");
     $("room").classList.remove("hidden");
     $("gameCard").classList.remove("hidden");
+    $("collectionPanel").classList.remove("hidden");
     intentionalClose = false;
+    loadLocalCatalog();
+    openProfileDb().then(loadCachedProfile).catch(() => {});
     connect(name);
   }
   try {
@@ -132,6 +301,7 @@
     avatar = Math.max(0, Math.min(7, Number(localStorage.getItem("duelora_avatar")) || 0));
     document.querySelectorAll(".avatar").forEach((el, i) => el.classList.toggle("selected", i === avatar));
     playerId = localStorage.getItem("duelora_player") || "";
+    profileToken = localStorage.getItem("duelora_profile_token") || "";
   } catch (_) {}
   function connect(name) {
     const key = new URLSearchParams(location.search).get("key") || "";
@@ -140,20 +310,71 @@
     socket.addEventListener("open", () => {
       reconnectDelay = 700;
       $("connection").textContent = "Conectado · uniéndose a la sala";
-      send({type: "join", name, avatar, id: playerId});
+      send({type: "join", name, avatar, id: playerId, profileToken});
     });
     socket.addEventListener("message", event => {
       let message;
       try { message = JSON.parse(event.data); } catch (_) { return; }
       if (message.type === "welcome") {
         playerId = message.id;
-        try { localStorage.setItem("duelora_player", playerId); } catch (_) {}
+        profileToken = message.profileToken || "";
+        try {
+          localStorage.setItem("duelora_player", playerId);
+          localStorage.setItem("duelora_profile_token", profileToken);
+        } catch (_) {}
+        requestCollection(0);
+        send({type: "list_decks"});
       } else if (message.type === "state") {
         state = message;
         render();
+      } else if (message.type === "private_card") {
+        if (message.round >= activeRound) {
+          activeRound = message.round;
+          privateCard = message.card;
+          renderCard(privateCard, $("myCard"));
+        }
+      } else if (message.type === "reveal") {
+        if (message.round >= activeRound) {
+          activeRound = message.round;
+          privateCard = null;
+          showReveal(message);
+        }
+      } else if (message.type === "profile_update") {
+        profile = message.profile;
+        renderProfile();
+        cacheProfile(profile).catch(() => {});
+      } else if (message.type === "collection_page") {
+        collectionOffset = message.offset || 0;
+        collectionHasMore = Boolean(message.hasMore);
+        collectionPage = message.cards || [];
+        if (message.profile) {
+          profile = message.profile;
+          renderProfile();
+          cacheProfile(profile).catch(() => {});
+        }
+        renderCollection();
+      } else if (message.type === "decks") {
+        deckRows = message.decks || [];
+        renderDecks(message.selected || "");
+      } else if (message.type === "deck_suggestion") {
+        editingDeckId = "";
+        selectedDeckCards = message.cards || [];
+        updateDeckPicked();
+        $("collectionError").textContent = "Mazo sugerido desde toda tu colección; revísalo antes de guardar.";
+      } else if (message.type === "pack_opened" || message.type === "reward") {
+        showPack(message);
+        requestCollection(collectionOffset);
+        send({type: "profile"});
+      } else if (message.type === "crafted" || message.type === "favorite_saved") {
+        $("collectionError").textContent = "";
+        requestCollection(collectionOffset);
+        send({type: "profile"});
       } else if (message.type === "error") {
         $("joinError").textContent = message.message || "No se pudo entrar.";
-        $("connection").textContent = "No se pudo unir";
+        $("collectionError").textContent = message.message || "No se pudo completar.";
+        if (!$("join").classList.contains("hidden")) {
+          $("connection").textContent = "No se pudo unir";
+        }
       } else if (message.type === "pong") {
         const ms = Math.max(0, Date.now() - message.clientTime);
         $("connection").textContent = "Conectado · " + ms + " ms";
@@ -178,12 +399,338 @@
     if (message.type === "ping") message.clientTime = Date.now();
     socket.send(JSON.stringify(message));
   }
+  async function loadLocalCatalog() {
+    const key = new URLSearchParams(location.search).get("key") || "";
+    try {
+      const response = await fetch("/packs.json?key=" + encodeURIComponent(key));
+      if (!response.ok) throw new Error("No se pudo descargar el índice de paquetes.");
+      installedPacks = await response.json();
+      const count = installedPacks.reduce((sum, pack) => sum + Number(pack.active_count || 0), 0);
+      $("packSummary").textContent = count + " cartas en " + installedPacks.length +
+        " paquetes locales · catálogo centralizado en el anfitrión.";
+      const packSelect = $("collectionPack");
+      installedPacks.forEach(pack => {
+        const option = document.createElement("option");
+        option.value = pack.id;
+        option.textContent = pack.name + " · " + pack.active_count;
+        packSelect.appendChild(option);
+      });
+      renderPackList("");
+      const rarityResponse = await fetch("/rarities.json?key=" + encodeURIComponent(key));
+      if (rarityResponse.ok) {
+        const rarities = await rarityResponse.json();
+        $("packOdds").textContent = "Probabilidad por carta: " +
+          rarities.map(item => item.rareza + " " + item.peso + "%").join(" · ") +
+          " · 5 cartas por sobre · garantía épica al llegar a 10 cartas sin una.";
+      }
+    } catch (error) {
+      $("packSummary").textContent = "Catálogo en el anfitrión; vuelve a conectar para actualizarlo.";
+    }
+  }
+  function openProfileDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error("IndexedDB no disponible")); return; }
+      const request = indexedDB.open("duelora-profile-cache", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("profiles", {keyPath: "id"});
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error("No se pudo abrir la caché del perfil."));
+    });
+  }
+  async function cacheProfile(value) {
+    if (!value || !playerId) return;
+    try {
+      const db = await openProfileDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("profiles", "readwrite");
+        tx.objectStore("profiles").put({id: playerId, profile: value, updatedAt: Date.now()});
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (_) {
+      try { localStorage.setItem("duelora_profile_cache", JSON.stringify(value)); } catch (_) {}
+    }
+  }
+  async function loadCachedProfile() {
+    try {
+      const db = await openProfileDb();
+      const cached = await new Promise((resolve, reject) => {
+        const request = db.transaction("profiles").objectStore("profiles").get(playerId);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      if (cached && cached.profile) { profile = cached.profile; renderProfile(); }
+    } catch (_) {
+      try {
+        const cached = JSON.parse(localStorage.getItem("duelora_profile_cache") || "null");
+        if (cached) { profile = cached; renderProfile(); }
+      } catch (_) {}
+    }
+  }
+  function requestCollection(offset) {
+    collectionOffset = Math.max(0, offset);
+    $("collectionError").textContent = "";
+    send({type: "collection_page", query: String($("collectionSearch").value || "").trim(),
+      pack: $("collectionPack").value || "", status: $("collectionStatus").value || "owned",
+      offset: collectionOffset, limit: 30});
+  }
+  function renderPackList(query) {
+    const list = $("packList");
+    list.replaceChildren();
+    const matching = installedPacks.filter(pack =>
+      (pack.name + " " + pack.id).toLocaleLowerCase().includes(query));
+    const visible = matching.slice(0, shownPackLimit);
+    visible.forEach(pack => {
+      const row = document.createElement("div");
+      row.className = "pack-row";
+      const info = document.createElement("span");
+      info.textContent = pack.name + " · " + pack.active_count + " cartas · " +
+        pack.metadata_license + " · " + (pack.image_license || "sin imágenes");
+      row.append(info);
+      list.appendChild(row);
+    });
+    $("morePacks").classList.toggle("hidden", matching.length <= visible.length);
+  }
+  function renderProfile() {
+    if (!profile) return;
+    $("profileLevel").textContent = "Nivel " + (profile.level || 1);
+    $("profileCards").textContent = (profile.uniqueCards || 0) + " / " +
+      (profile.catalogSize || 0) + " · " + (profile.completion || 0) + "%";
+    $("profileCoins").textContent = String(profile.coins || 0);
+    $("profileDust").textContent = String(profile.dust || 0);
+    $("profileXp").textContent = (profile.xp || 0) + " XP";
+    $("profileMatches").textContent = (profile.matches || 0) + " · " + (profile.wins || 0);
+    const badges = [];
+    if ((profile.matches || 0) >= 1) badges.push("Primer duelo");
+    if ((profile.wins || 0) >= 10) badges.push("Diez victorias");
+    if ((profile.uniqueCards || 0) >= 100) badges.push("Centenar");
+    if ((profile.uniqueCards || 0) >= 1000) badges.push("Gran coleccionista");
+    $("profileAchievements").textContent = badges.length
+      ? "Logros: " + badges.join(" · ") : "Logros: juega y amplía tu colección para desbloquearlos.";
+    const claimed = profile.dailyAvailable === false;
+    $("claimDaily").disabled = claimed;
+    $("claimDaily").textContent = claimed ? "Recompensa diaria reclamada" : "Recompensa diaria";
+  }
+  function renderCollection() {
+    const list = $("collectionList");
+    list.replaceChildren();
+    collectionPage.forEach(card => {
+      cardById.set(card.id, card);
+      const row = document.createElement("div");
+      row.className = "collection-row rarity-" + String(card.rarity || "comun");
+      const info = document.createElement("span");
+      info.textContent = card.name;
+      const details = document.createElement("small");
+      details.textContent = (card.franchise || "Multiverso") + " · " + card.rarity +
+        " · " + (card.owned ? "x" + card.quantity : "Pendiente") +
+        (card.owned && card.variant !== "normal" ? " · " + card.variant : "") +
+        (card.owned && card.obtainedAt ? " · obtenida " +
+          new Date(card.obtainedAt).toLocaleDateString() : "") +
+        (card.favorite ? " · Favorita" : "");
+      info.appendChild(details);
+      const action = document.createElement("button");
+      action.type = "button";
+      if (card.owned) {
+        action.textContent = card.favorite ? "★" : "☆";
+        action.title = card.favorite ? "Quitar de favoritos" : "Marcar favorita";
+        action.setAttribute("aria-label", action.title + ": " + card.name);
+        action.addEventListener("click", () => send({type: "favorite_card",
+          cardId: card.id, favorite: !card.favorite}));
+        row.addEventListener("click", event => {
+          if (event.target === action) return;
+          if (selectedDeckCards.length < Number($("deckSize").value)) {
+            const count = selectedDeckCards.filter(id => id === card.id).length;
+            if (count < Math.min(Number($("deckDuplicates").value), card.quantity)) {
+              selectedDeckCards.push(card.id);
+              updateDeckPicked();
+            }
+          }
+        });
+      } else {
+        const cost = craftCost(card.rarity);
+        action.textContent = "Crear · " + cost + " mat.";
+        action.disabled = !profile || (profile.dust || 0) < cost;
+        action.addEventListener("click", () => send({type: "craft_card", cardId: card.id}));
+      }
+      row.append(info, action);
+      list.appendChild(row);
+    });
+    const page = Math.floor(collectionOffset / 30) + 1;
+    $("collectionPageLabel").textContent = "Página " + page;
+    $("previousCollection").disabled = collectionOffset === 0;
+    $("nextCollection").disabled = !collectionHasMore;
+  }
+  function craftCost(rarity) {
+    return ({comun: 8, poco_comun: 20, rara: 60, epica: 160,
+      legendaria: 400, mitica: 1000})[rarity] || 8;
+  }
+  function updateDeckPicked() {
+    const attack = selectedDeckCards.reduce((sum, id) =>
+      sum + Number(cardById.get(id)?.attack || 0), 0);
+    const defense = selectedDeckCards.reduce((sum, id) =>
+      sum + Number(cardById.get(id)?.defense || 0), 0);
+    $("deckPicked").textContent = selectedDeckCards.length + " / " +
+      $("deckSize").value + " cartas · ataque visible " + attack + " · defensa " + defense;
+  }
+  function renderDecks(selected) {
+    const list = $("deckList");
+    list.replaceChildren();
+    deckRows.forEach(deck => {
+      const row = document.createElement("div");
+      row.className = "pack-row";
+      const info = document.createElement("span");
+      info.textContent = deck.name + " · " + deck.cards.length + " cartas" +
+        (deck.id === selected ? " · listo para batalla" : "");
+      const tools = document.createElement("span");
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.textContent = deck.id === selected ? "Seleccionado" : "Usar";
+      choose.addEventListener("click", () => send({type: "select_deck", deckId: deck.id}));
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Editar";
+      edit.addEventListener("click", () => {
+        editingDeckId = deck.id;
+        selectedDeckCards = deck.cards.slice();
+        $("deckName").value = deck.name;
+        $("deckSize").value = String(deck.cards.length);
+        updateDeckPicked();
+        requestCollection(0);
+      });
+      const duplicate = document.createElement("button");
+      duplicate.type = "button";
+      duplicate.textContent = "Duplicar";
+      duplicate.addEventListener("click", () => {
+        editingDeckId = "";
+        selectedDeckCards = deck.cards.slice();
+        $("deckName").value = deck.name + " copia";
+        $("deckSize").value = String(deck.cards.length);
+        updateDeckPicked();
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Eliminar";
+      remove.addEventListener("click", () => send({type: "delete_deck", deckId: deck.id}));
+      const exportButton = document.createElement("button");
+      exportButton.type = "button";
+      exportButton.textContent = "Exportar";
+      exportButton.addEventListener("click", () => downloadJson(
+        "duelora-deck-" + deck.name + ".json", {format: "duelora-deck-v1", ...deck}));
+      tools.append(choose, edit, duplicate, exportButton, remove);
+      row.append(info, tools);
+      list.appendChild(row);
+    });
+  }
+  function saveCurrentDeck() {
+    const size = Number($("deckSize").value);
+    if (selectedDeckCards.length !== size) {
+      $("collectionError").textContent = "Completa exactamente " + size + " cartas antes de guardar.";
+      return;
+    }
+    const name = $("deckName").value.trim();
+    if (!name) {
+      $("collectionError").textContent = "Pon un nombre al mazo.";
+      return;
+    }
+    editingDeckId ||= "deck-" + Date.now().toString(36) + "-" +
+      Math.random().toString(36).slice(2, 8);
+    send({type: "save_deck", deckId: editingDeckId, name,
+      cards: selectedDeckCards, maxDuplicates: Number($("deckDuplicates").value)});
+    $("collectionError").textContent = "Guardando mazo…";
+  }
+  function autoBuildDeck() {
+    send({type: "auto_deck", size: Number($("deckSize").value),
+      maxDuplicates: Number($("deckDuplicates").value)});
+    $("collectionError").textContent = "Generando sugerencia con toda tu colección…";
+  }
+  function showPack(message) {
+    const host = $("packReveal");
+    host.replaceChildren();
+    (message.cards || []).forEach(card => {
+      const face = document.createElement("div");
+      face.className = "card-face rarity-" + String(card.rarity || "comun");
+      renderCard(card, face);
+      host.appendChild(face);
+    });
+    host.classList.remove("hidden");
+    $("collectionError").textContent = message.message || "Sobre abierto.";
+  }
+  function downloadJson(filename, data) {
+    const blob = new Blob([JSON.stringify(data)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename.replace(/[^A-Za-z0-9._-]/g, "_");
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function exportProfile() {
+    if (!playerId) return;
+    const key = new URLSearchParams(location.search).get("key") || "";
+    const response = await fetch("/profile/" + encodeURIComponent(playerId) +
+      ".json?key=" + encodeURIComponent(key) + "&token=" + encodeURIComponent(profileToken));
+    if (!response.ok) {
+      $("collectionError").textContent = "No se pudo exportar el perfil.";
+      return;
+    }
+    downloadJson("duelora-profile-" + playerId.slice(0, 8) + ".json", await response.json());
+    $("collectionError").textContent = "Copia de perfil descargada. Guárdala fuera de Safari.";
+  }
+  async function importProfile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file || file.size > 2 * 1024 * 1024 || !playerId) return;
+    try {
+      const backup = JSON.parse(await file.text());
+      const key = new URLSearchParams(location.search).get("key") || "";
+      const response = await fetch("/profile/import?key=" + encodeURIComponent(key) +
+        "&player=" + encodeURIComponent(playerId) + "&token=" +
+        encodeURIComponent(profileToken), {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(backup),
+        });
+      if (!response.ok) throw new Error("El anfitrión rechazó la copia.");
+      send({type: "profile"});
+      requestCollection(0);
+      $("collectionError").textContent = "Perfil importado en el anfitrión. Las copias offline son editables.";
+    } catch (error) {
+      $("collectionError").textContent = error.message || "No se pudo importar el perfil.";
+    } finally {
+      event.target.value = "";
+    }
+  }
+  async function importDeck(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file || file.size > 32768) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.format !== "duelora-deck-v1" || !Array.isArray(data.cards) ||
+          data.cards.length > 40) throw new Error("Archivo de mazo no válido.");
+      editingDeckId = "";
+      selectedDeckCards = data.cards;
+      $("deckName").value = String(data.name || "Mazo importado").slice(0, 32);
+      $("deckSize").value = String(data.cards.length);
+      updateDeckPicked();
+      $("collectionError").textContent = "Mazo cargado; guarda para validar la colección.";
+    } catch (error) {
+      $("collectionError").textContent = error.message || "No se pudo importar el mazo.";
+    } finally {
+      event.target.value = "";
+    }
+  }
   window.setInterval(() => send({type: "ping"}), 3000);
   function render() {
     if (!state) return;
     $("connectionDot").classList.add("live");
     const players = state.players || [];
     const game = state.game || {};
+    if (game.round !== activeRound) {
+      activeRound = game.round || 0;
+      privateCard = null;
+      $("myCard").classList.add("hidden");
+      $("revealedCards").classList.add("hidden");
+      $("revealedCards").replaceChildren();
+    }
     $("roster").replaceChildren();
     players.forEach(player => {
       const card = document.createElement("div");
@@ -207,21 +754,104 @@
         "</strong> &nbsp;·&nbsp; <strong>" + escapeText(competitors[1].name) + " (O): " +
         competitors[1].score + "</strong>"
       : players.length + " en la sala · se necesitan dos para jugar";
-    $("round").textContent = "Ronda " + (game.round || 0);
+    $("round").textContent = "Ronda " + (game.round || 0) +
+      (game.rounds ? " / " + game.rounds : "");
+    const type = game.type || "ttt";
+    const isCards = type === "cards" || type === "cards-deck";
+    $("gameWebTitle").textContent = type === "cards-deck" ? "Duelo de mazos"
+      : type === "cards" ? "Duelo aleatorio de cartas"
+      : type === "rps" ? "Piedra, papel o tijera" : "Tres en raya";
+    $("tttControls").classList.toggle("hidden", type !== "ttt");
+    $("rpsControls").classList.toggle("hidden", type !== "rps");
+    $("cardsControls").classList.toggle("hidden", !isCards);
+    if (isCards && game.started) {
+      $("packSummary").textContent = "Pool común: " + game.poolPackName + " · " +
+        game.poolCardCount + " cartas · catálogo " +
+        String(game.catalogHash || "").slice(0, 12);
+    }
+    $("gameHelp").textContent = isCards
+      ? "Saca una carta en secreto y lánzala. Solo se revelan ambas cartas después de los dos lanzamientos."
+      : type === "rps" ? "Elige en secreto; el servidor compara las dos jugadas cuando ambos han elegido."
+        : "Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.";
     const cells = $("board").querySelectorAll(".cell");
-    (game.board || Array(9).fill(0)).forEach((value, i) => {
-      cells[i].textContent = value === 1 ? "X" : value === 2 ? "O" : "";
-      cells[i].classList.toggle("o", value === 2);
-      const selfTurn = game.turn === playerId;
-      cells[i].disabled = !game.started || game.over || game.paused || !selfTurn || value !== 0;
-    });
+    if (type === "ttt") {
+      (game.board || Array(9).fill(0)).forEach((value, i) => {
+        cells[i].textContent = value === 1 ? "X" : value === 2 ? "O" : "";
+        cells[i].classList.toggle("o", value === 2);
+        const selfTurn = game.turn === playerId;
+        cells[i].disabled = !game.started || game.over || game.paused || !selfTurn || value !== 0;
+      });
+    }
+    const gamePlayers = players.filter(player => player.symbol);
+    const myIndex = gamePlayers.findIndex(player => player.id === playerId);
+    if (isCards && myIndex >= 0) {
+      $("drawButton").disabled = !game.started || game.over || game.paused ||
+        Boolean(game.drawn && game.drawn[myIndex]);
+      $("throwButton").disabled = !privateCard || !game.started || game.over || game.paused ||
+        Boolean(game.thrown && game.thrown[myIndex]);
+    }
+    if (type === "rps" && myIndex >= 0) {
+      document.querySelectorAll("[data-choice]").forEach(button => {
+        button.disabled = !game.started || game.over || game.paused ||
+          Boolean(players.find(player => player.id === playerId)?.chosen);
+      });
+      if (game.roundComplete && game.choices) {
+        $("notice").textContent += " · Tú: " + ["Piedra", "Papel", "Tijera"][game.choices[myIndex]];
+      }
+    }
     const self = players.find(player => player.id === playerId);
     $("connection").textContent = game.paused ? "Partida pausada · esperando reconexión"
       : "En sala · " + players.filter(player => player.online).length + " conectados" +
-        (self && self.symbol ? " · juegas con " + self.symbol : "");
+        (self && self.symbol ? " · juegas con " + self.symbol : "") +
+        (self && self.deckSelected ? " · mazo listo" : "");
     $("notice").textContent = state.notice || "Esperando al anfitrión.";
     if (game.over && game.winner === playerId) $("notice").textContent = "¡Has ganado! +100 puntos";
     else if (game.over && game.winner) $("notice").textContent = "Fin de ronda · el rival suma 100 puntos";
+  }
+  function renderCard(card, target) {
+    target.replaceChildren();
+    if (card.art) {
+      const image = document.createElement("img");
+      image.src = card.art + "?key=" + encodeURIComponent(
+        new URLSearchParams(location.search).get("key") || "");
+      image.alt = "Marco original de carta";
+      target.appendChild(image);
+    } else {
+      const note = document.createElement("small");
+      note.textContent = "Sin retrato: este paquete usa una ficha de texto para respetar los derechos de imagen.";
+      target.appendChild(note);
+    }
+    const name = document.createElement("h3");
+    name.textContent = card.name;
+    const stats = document.createElement("div");
+    stats.className = "card-stats";
+    stats.textContent = (card.franchise || "Multiverso") + " · " + card.rarity +
+      " · Ataque " + card.attack + " · Defensa " + card.defense + " · Poder " + card.power;
+    const license = document.createElement("small");
+    license.textContent = "Metadatos: " + (card.metadataLicense || "pendiente") +
+      " · Imagen: " + (card.imageLicense || "no incluida");
+    const disclaimer = document.createElement("small");
+    disclaimer.textContent = "Atributos y poderes son reglas de Duelora, no datos oficiales.";
+    target.append(name, stats, license, disclaimer);
+    target.classList.remove("hidden");
+  }
+  function showReveal(message) {
+    const host = $("revealedCards");
+    host.replaceChildren();
+    [message.first, message.second].forEach((card, index) => {
+      const face = document.createElement("div");
+      face.className = "card-face";
+      renderCard(card, face);
+      face.classList.remove("hidden");
+      const result = document.createElement("p");
+      result.className = "help";
+      result.textContent = "Puntuación del duelo: " +
+        (index === 0 ? message.firstScore : message.secondScore) +
+        " · puntos: " + (index === 0 ? message.firstPoints : message.secondPoints);
+      face.appendChild(result);
+      host.appendChild(face);
+    });
+    host.classList.remove("hidden");
   }
   function escapeText(text) {
     return String(text).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));

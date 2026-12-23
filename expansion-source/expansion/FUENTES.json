@@ -1,0 +1,64 @@
+[
+  {
+    "name": "Jikan",
+    "docs": "https://docs.api.jikan.moe/",
+    "rights_review_required": true
+  },
+  {
+    "name": "AniList",
+    "docs": "https://docs.anilist.co/",
+    "rights_review_required": true
+  },
+  {
+    "name": "TMDB",
+    "docs": "https://developer.themoviedb.org/",
+    "rights_review_required": true
+  },
+  {
+    "name": "TVmaze",
+    "docs": "https://www.tvmaze.com/api",
+    "rights_review_required": true
+  },
+  {
+    "name": "IGDB",
+    "docs": "https://api-docs.igdb.com/",
+    "rights_review_required": true
+  },
+  {
+    "name": "PokeAPI",
+    "docs": "https://pokeapi.co/",
+    "rights_review_required": true
+  },
+  {
+    "name": "Disney",
+    "docs": "https://disneyapi.dev/",
+    "rights_review_required": true
+  },
+  {
+    "name": "Wikidata",
+    "docs": "https://www.wikidata.org/",
+    "metadata_license": "CC0-1.0",
+    "image_license": "per-file",
+    "rights_review_required": true
+  },
+  {
+    "name": "Commons",
+    "docs": "https://commons.wikimedia.org/",
+    "rights_review_required": true
+  },
+  {
+    "name": "VocaDB",
+    "docs": "https://vocadb.net/",
+    "rights_review_required": true
+  },
+  {
+    "name": "Rick and Morty",
+    "docs": "https://rickandmortyapi.com/",
+    "rights_review_required": true
+  },
+  {
+    "name": "Open Library",
+    "docs": "https://openlibrary.org/developers/api",
+    "rights_review_required": true
+  }
+]

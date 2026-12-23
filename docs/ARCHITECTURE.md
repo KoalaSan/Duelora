@@ -9,7 +9,7 @@
 
 ## Why these choices
 
-The on-phone app build environment supports Java and Android framework APIs without Gradle or AndroidX. Therefore the host is native Android, while the guest UI is a locally served browser client; no third-party networking or game-engine library is bundled. Tic-tac-toe needs no large game engine and works with Safari's standard WebSocket API.
+The on-phone app build environment supports Java and Android framework APIs without Gradle or AndroidX. Therefore the host is native Android, while the guest UI is a locally served browser client; no third-party networking or game-engine library is bundled. The board games and text-first card duel need no large game engine and work with Safari's standard WebSocket API.
 
 Ktor and Java-WebSocket are maintained, permissively licensed options for a conventional Gradle build, and NanoHTTPD is a small permissive HTTP-server option. They were not included because this project must build in the supplied no-Gradle toolchain. See [`RESEARCH.md`](RESEARCH.md).
 

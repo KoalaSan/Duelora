@@ -1,0 +1,26 @@
+[
+  {
+    "rareza": "comun",
+    "peso": 45
+  },
+  {
+    "rareza": "poco_comun",
+    "peso": 25
+  },
+  {
+    "rareza": "rara",
+    "peso": 16
+  },
+  {
+    "rareza": "epica",
+    "peso": 9
+  },
+  {
+    "rareza": "legendaria",
+    "peso": 4
+  },
+  {
+    "rareza": "mitica",
+    "peso": 1
+  }
+]

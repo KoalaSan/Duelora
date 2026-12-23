@@ -1,6 +1,6 @@
 # Duelora
 
-Duelora is an offline-first local multiplayer game host for Android. The Android app creates a room on the local network and serves a self-contained Safari/Chrome client over HTTP; the first playable game is server-authoritative Tic-tac-toe.
+Duelora is an offline-first local multiplayer game host for Android. The Android app creates a room on the local network and serves a self-contained Safari/Chrome client over HTTP. It includes server-authoritative Tic-tac-toe, rock-paper-scissors, and a simultaneous character-card duel with selectable offline packs.
 
 ## What works in this version
 
@@ -8,10 +8,18 @@ Duelora is an offline-first local multiplayer game host for Android. The Android
 - Invite devices on the same Wi-Fi or phone hotspot with a local IP URL and random room key.
 - Join from a mobile browser without an account, installation, CDN, or Internet access.
 - Join with a player name and avatar; up to eight guests can be present.
-- Host starts a two-player round; the server validates turns and cells, pauses when a competitor disconnects, and stores scores for the room.
+- Host starts a two-player round; the server validates game actions, pauses when a competitor disconnects, and stores scores for the room.
+- Card-duel draws, hidden throws, reveal, power resolution, and scoring are host-authoritative; both players share the host-selected pack and round limit.
+- The host keeps the full catalog and SQLite-backed player collections. Browser guests request bounded pages rather than downloading the full catalog; browser profile persistence is local to that browser.
+- Player profiles include starter cards, match/daily rewards, coins, packs, duplicate materials, deck building, and custom-deck battles. Profile backup/import is available for transfers.
+- Hosts can install, export, update, and remove offline packs with the local package manager before building the app.
 - Reconnect with the same browser storage to recover the player and score.
 
-Only Tic-tac-toe is shown as playable. The rest of the requested catalogue, QR scanning/encoding, NSD discovery, tournaments, and persistent profiles are not implemented yet; they are not represented as available games.
+The supplied 300-card fantasy pack is retained locally but gitignored and excluded from the installable catalog because it has no redistribution license. The bundled offline catalog contains 10,352 Wikidata entries plus 493 ARK creature entries whose pages were verified against the ARK Wiki. Three unverified ARK page titles (covering seven supplied card IDs) were excluded. ARK metadata is subject to CC BY-NC-SA 4.0 where lawfully licensable; this pack is not cleared for commercial redistribution. No ARK artwork is included because image rights were not established. Wikidata results are automated classification matches, not a human-verified census. All cards are text-only; Duelora stats and powers are original game values, not canon.
+
+Collections, profiles, and decks are implemented locally, but trading, missions, tournaments, rankings, and most requested minigames are not yet implemented. QR scanning/encoding and NSD discovery are also not implemented. See [`PROGRESS.md`](PROGRESS.md) for scope and device-test status.
+
+See [`docs/CARD_CATALOG.md`](docs/CARD_CATALOG.md) for source limits, pack commands, deduplication, and image-rights handling.
 
 ## Build
 
@@ -43,4 +51,5 @@ The room is plain HTTP and is intended only for a trusted local network. Anyone 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - [`docs/MULTIPLAYER_PROTOCOL.md`](docs/MULTIPLAYER_PROTOCOL.md)
 - [`docs/RESEARCH.md`](docs/RESEARCH.md)
+- [`docs/CARD_CATALOG.md`](docs/CARD_CATALOG.md)
 - [`PROGRESS.md`](PROGRESS.md)

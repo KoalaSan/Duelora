@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+- Added a persistent local collection, rewards, coin packs, crafting, deck building, deck battles, and profile backup/import.
+- Added the verified, text-only ARK creature pack and merged 493 cards into the offline host catalog.
+- Kept unverified ARK creature pages out of the catalog and omitted all ARK artwork.
+
+## 0.2.0
+- Added a server-authoritative simultaneous character-card duel and text-first offline franchise packs.
+- Added local pack import/export/update/removal, deduplication, browser IndexedDB downloads, and a Wikidata metadata importer.
+- Kept unverified supplied art clearly marked; imported Wikidata cards contain no character images.
+
 ## 0.1.4
 - Added a standalone Android APK build script for local and GitHub Actions builds.
 

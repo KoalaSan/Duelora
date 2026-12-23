@@ -1,0 +1,16 @@
+{
+  "id": "ark-creatures",
+  "name": "ARK · Criaturas",
+  "version": 1,
+  "category": "ARK",
+  "count": 493,
+  "source": "ARK Wiki MediaWiki API; creature page membership verified",
+  "source_url": "https://ark.wiki.gg/wiki/ARK_Wiki:Copyrights",
+  "metadata_license": "CC-BY-NC-SA-4.0",
+  "image_license": "not-included; no image files redistributed",
+  "attribution": "ARK Wiki contributors",
+  "attribution_url": "https://ark.wiki.gg/",
+  "license_note": "Community wiki metadata is CC BY-NC-SA 4.0 where lawfully licensable. ARK: Survival Evolved materials remain the property of their owners. Non-commercial redistribution only; see THIRD_PARTY_NOTICES.",
+  "enabled": true,
+  "offline": true
+}

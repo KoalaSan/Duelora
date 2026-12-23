@@ -1,0 +1,2 @@
+# Protocolo WebSocket propuesto
+Cliente: join, draw, throw, resume, ping. Servidor: joined, round_start, private_card, opponent_ready, reveal, round_result, match_result, error, pong. Cada mensaje incluye version, matchId, roundId, seq y payload; autenticar sesión. draw y throw idempotentes por jugador y ronda. Nunca aceptar carta, ataque o puntuación decididos por cliente. Máquina de estados WAIT_DRAW → WAIT_THROW → REVEAL → RESULT → NEXT/END. Reanudar con token privado y snapshot filtrado por jugador.

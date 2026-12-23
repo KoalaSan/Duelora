@@ -54,7 +54,16 @@ class FakeWebSocket {
 function createClient() {
   const elements = new Map(["avatars", "board", "name", "joinButton", "joinError",
     "join", "room", "gameCard", "connection", "connectionDot", "roster", "scoreline",
-    "round", "notice"].map(id => [id, new Element()]));
+    "round", "notice", "drawButton", "throwButton", "packSearch", "morePacks",
+    "packSummary", "packList", "myCard", "revealedCards", "tttControls",
+    "rpsControls", "cardsControls", "gameHelp", "gameWebTitle", "collectionPanel",
+    "claimDaily", "openPack", "packReveal", "packOdds", "collectionSearch",
+    "collectionStatus", "collectionPack", "previousCollection", "nextCollection",
+    "saveDeck", "autoDeck", "exportProfile", "importProfileFile", "importDeckFile",
+    "packCount", "profileLevel", "profileCards", "profileCoins", "profileDust", "profileXp",
+    "profileMatches", "profileAchievements",
+    "collectionError", "collectionList", "collectionPageLabel", "deckName",
+    "deckSize", "deckDuplicates", "deckPicked", "deckList"].map(id => [id, new Element()]));
   const storage = new Map();
   const document = {
     getElementById: id => elements.get(id),
@@ -92,7 +101,9 @@ test("guest joins the host and sends only a selected cell", () => {
   assert.equal(socket.url, "ws://192.168.1.3:8080/ws?key=ABC234");
   assert.equal(elements.get("join").classList.contains("hidden"), true);
   socket.open();
-  assert.deepEqual(socket.sent[0], { type: "join", name: "Ada", avatar: 0, id: "", seq: 1 });
+  assert.deepEqual(socket.sent[0], {
+    type: "join", name: "Ada", avatar: 0, id: "", profileToken: "", seq: 1,
+  });
 
   socket.receive({ type: "welcome", id: "player-a" });
   socket.receive({
@@ -110,7 +121,7 @@ test("guest joins the host and sends only a selected cell", () => {
   assert.equal(elements.get("notice").textContent, "Turno de Ada");
 
   elements.get("board").children[4].dispatch("click");
-  assert.deepEqual(socket.sent.at(-1), { type: "move", cell: 4, seq: 2 });
+  assert.deepEqual(socket.sent.at(-1), { type: "move", cell: 4, seq: 4 });
   socket.receive({
     type: "state",
     notice: "Turno de Kai",
@@ -127,5 +138,82 @@ test("guest joins the host and sends only a selected cell", () => {
 
 test("guest page is self-contained and has no remote asset dependencies", () => {
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href=["']https?:|@import\s+url\(|url\(["']?https?:/i);
+  assert.doesNotMatch(clientSource, /fetch\(["']\/catalog\.json|fetch\(["']\/packs\/[^"']+\.json/);
   assert.doesNotThrow(() => new Function(clientSource));
+});
+
+test("card duel sends draw and throw intents, and shows cards only at reveal", () => {
+  const { elements } = createClient();
+  elements.get("name").value = "Ada";
+  elements.get("joinButton").dispatch("click");
+  const socket = FakeWebSocket.instances.at(-1);
+  socket.open();
+  socket.receive({ type: "welcome", id: "player-a" });
+  const players = [
+    { id: "player-a", name: "Ada", avatar: 0, score: 0, online: true, symbol: "X" },
+    { id: "player-b", name: "Kai", avatar: 1, score: 0, online: true, symbol: "O" },
+  ];
+  const game = {
+    type: "cards", started: true, over: false, paused: false, round: 1, rounds: 5,
+    poolPackName: "Multiverso", poolCardCount: 300, catalogHash: "hash",
+    drawn: [false, false], thrown: [false, false],
+  };
+  socket.receive({ type: "state", notice: "Ronda activa", players, game });
+  assert.equal(elements.get("cardsControls").classList.contains("hidden"), false);
+  elements.get("drawButton").dispatch("click");
+  assert.deepEqual(socket.sent.at(-1), { type: "draw", seq: 4 });
+
+  const card = { name: "Personaje", rarity: "rara", attack: 250, defense: 120,
+    power: "doble", franchise: "Saga", metadataLicense: "CC0-1.0",
+    imageLicense: "not-provided", art: "" };
+  socket.receive({ type: "private_card", round: 1, card });
+  game.drawn = [true, false];
+  socket.receive({ type: "state", notice: "Lanza tu carta", players, game });
+  assert.equal(elements.get("myCard").classList.contains("hidden"), false);
+  assert.equal(elements.get("myCard").children[1].textContent, "Personaje");
+  assert.equal(elements.get("throwButton").disabled, false);
+
+  elements.get("throwButton").dispatch("click");
+  assert.deepEqual(socket.sent.at(-1), { type: "throw", seq: 5 });
+  game.thrown = [true, false];
+  socket.receive({ type: "state", notice: "Esperando al rival", players, game });
+  assert.equal(elements.get("revealedCards").classList.contains("hidden"), true);
+
+  socket.receive({
+    type: "reveal", round: 1, first: card, second: { ...card, name: "Rival" },
+    firstScore: 500, secondScore: 120, firstPoints: 100, secondPoints: 0,
+  });
+  assert.equal(elements.get("revealedCards").classList.contains("hidden"), false);
+  assert.equal(elements.get("revealedCards").children.length, 2);
+  assert.match(elements.get("revealedCards").children[0].children[5].textContent,
+    /Puntuación del duelo: 500 · puntos: 100/);
+});
+
+test("collection view requests a bounded page and renders server-owned profile data", () => {
+  const { elements } = createClient();
+  elements.get("name").value = "Mia";
+  elements.get("joinButton").dispatch("click");
+  const socket = FakeWebSocket.instances.at(-1);
+  socket.open();
+  socket.receive({ type: "welcome", id: "player-profile-123456" });
+  assert.deepEqual(socket.sent[1], {
+    type: "collection_page", query: "", pack: "", status: "owned",
+    offset: 0, limit: 30, seq: 2,
+  });
+  socket.receive({ type: "profile_update", profile: {
+    level: 2, uniqueCards: 30, catalogSize: 10352, completion: 0,
+    coins: 300, dust: 0, xp: 500, dailyAvailable: true,
+  }});
+  socket.receive({ type: "collection_page", offset: 0, hasMore: true, profile: {
+    level: 2, uniqueCards: 30, catalogSize: 10352, completion: 0,
+    coins: 300, dust: 0, xp: 500, dailyAvailable: true,
+  }, cards: [{
+    id: "WQ42", name: "Example Hero", rarity: "rara", franchise: "Example",
+    attack: 240, defense: 120, power: "escudo", owned: true, quantity: 1,
+    favorite: false, variant: "normal",
+  }] });
+  assert.equal(elements.get("profileCoins").textContent, "300");
+  assert.equal(elements.get("collectionList").children.length, 1);
+  assert.equal(elements.get("collectionList").children[0].children[0].textContent,
+    "Example Hero");
 });

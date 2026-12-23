@@ -1,6 +1,7 @@
 package com.buddyapps.duelora;
 
 import android.content.res.AssetManager;
+import android.content.Context;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -13,10 +14,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URLDecoder;
 import java.net.BindException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -24,6 +29,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.Semaphore;
 
@@ -32,33 +38,66 @@ final class LocalGameServer {
         void onRoomUpdate(int online, int total, String message);
     }
 
+    private static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) {
+            result.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        }
+        return result.toString();
+    }
+
     private static final String WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int MAX_CLIENTS = 8;
     private static final int MAX_MESSAGE_BYTES = 4096;
     private final AssetManager assets;
+    private final CollectionStore collectionStore;
     private final Listener listener;
     private final InetAddress bindAddress;
     private final Object roomLock = new Object();
     private final Map<String, Player> players = new LinkedHashMap<>();
+    private final Map<String, String> packNames = new LinkedHashMap<>();
+    private final Map<String, Integer> packCounts = new LinkedHashMap<>();
+    private final Map<String, CardGameRules.Card> cardsById = new LinkedHashMap<>();
+    private final Map<String, List<CardGameRules.Card>> cardsByRarity = new HashMap<>();
+    private final Map<String, Integer> rarityWeights = new LinkedHashMap<>();
+    private final Map<String, String> selectedDecks = new HashMap<>();
+    private final List<List<CardGameRules.Card>> battleDecks = new ArrayList<>();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final SecureRandom random = new SecureRandom();
     private final Semaphore connectionSlots = new Semaphore(16);
     private final String roomKey = randomCode();
+    private String catalogHash = "";
     private ServerSocket serverSocket;
     private int port;
     private boolean gameStarted;
     private boolean gameOver;
     private boolean paused;
+    private String gameType = "ttt";
     private int[] board = new int[9];
+    private int[] rpsChoices = {-1, -1};
+    private CardGameRules.Card[] roundCards = new CardGameRules.Card[2];
+    private boolean[] hasDrawn = new boolean[2];
+    private boolean[] hasThrown = new boolean[2];
+    private boolean roundComplete;
     private String[] gamePlayers = new String[2];
     private String turnId;
     private String winnerId;
     private int round;
+    private int roundsPerMatch = 5;
+    private String activePack = "*";
+    private int lastLuckFirst;
+    private int lastLuckSecond;
+    private CardGameRules.Result lastCardResult;
 
-    LocalGameServer(AssetManager assets, Listener listener, InetAddress bindAddress) {
+    LocalGameServer(Context context, AssetManager assets, Listener listener, InetAddress bindAddress)
+            throws IOException, JSONException {
         this.assets = assets;
         this.listener = listener;
         this.bindAddress = bindAddress;
+        this.collectionStore = new CollectionStore(context);
+        battleDecks.add(new ArrayList<>());
+        battleDecks.add(new ArrayList<>());
+        loadCards();
     }
 
     void start() throws IOException {
@@ -83,34 +122,123 @@ final class LocalGameServer {
         return roomKey;
     }
 
-    void startGame() {
+    void startGame(String requestedType, int requestedRounds, String requestedPack) {
         synchronized (roomLock) {
-            List<Player> ready = onlinePlayers();
-            if (ready.size() < 2) {
-                notifyRoom("Se necesitan dos jugadores conectados para empezar.");
+            if (!"ttt".equals(requestedType) && !"rps".equals(requestedType)
+                    && !"cards".equals(requestedType) && !"cards-deck".equals(requestedType)) {
+                notifyRoom("Ese juego no está disponible.");
                 return;
             }
-            Player first = ready.get(random.nextInt(ready.size()));
-            Player second = ready.get(0) == first ? ready.get(1) : ready.get(0);
-            gamePlayers = new String[]{first.id, second.id};
+            if (!"*".equals(requestedPack) && !packNames.containsKey(requestedPack)) {
+                notifyRoom("Ese paquete no está instalado en el anfitrión.");
+                return;
+            }
+            if (!"ttt".equals(requestedType) && gameStarted && !gameOver
+                    && !roundComplete) {
+                notifyRoom("La ronda debe terminar antes de iniciar la siguiente.");
+                return;
+            }
+            if ("ttt".equals(requestedType) && gameStarted && !gameOver) {
+                notifyRoom("Termina la partida actual antes de reiniciarla.");
+                return;
+            }
+            List<Player> ready = onlinePlayers();
+            if ("cards-deck".equals(requestedType)) {
+                List<Player> deckReady = new ArrayList<>();
+                for (Player player : ready) {
+                    if (selectedDecks.containsKey(player.id)) deckReady.add(player);
+                }
+                ready = deckReady;
+            }
+            if (ready.size() < 2) {
+                notifyRoom("Se necesitan dos jugadores conectados"
+                        + ("cards-deck".equals(requestedType)
+                        ? " con un mazo seleccionado." : " para empezar."));
+                return;
+            }
+            boolean nextCardRound = !("ttt".equals(requestedType)) && gameStarted
+                    && requestedType.equals(gameType) && !gameOver && roundComplete
+                    && round < roundsPerMatch && requestedPack.equals(activePack);
+            if (nextCardRound) {
+                round++;
+            } else {
+                Player first = ready.get(random.nextInt(ready.size()));
+                Player second = ready.get(0) == first ? ready.get(1) : ready.get(0);
+                if ("cards-deck".equals(requestedType)) {
+                    String firstDeck = selectedDecks.get(first.id);
+                    String secondDeck = selectedDecks.get(second.id);
+                    if (firstDeck == null || secondDeck == null) {
+                        notifyRoom("Ambos jugadores deben seleccionar un mazo de colección.");
+                        return;
+                    }
+                    JSONArray firstIds = collectionStore.deckCards(first.id, firstDeck);
+                    JSONArray secondIds = collectionStore.deckCards(second.id, secondDeck);
+                    if (!CollectionStore.isDeckSize(firstIds.length())
+                            || !CollectionStore.isDeckSize(secondIds.length())) {
+                        notifyRoom("Un mazo seleccionado ya no es válido.");
+                        return;
+                    }
+                    battleDecks.set(0, resolveDeck(firstIds));
+                    battleDecks.set(1, resolveDeck(secondIds));
+                } else {
+                    battleDecks.get(0).clear();
+                    battleDecks.get(1).clear();
+                }
+                gamePlayers = new String[]{first.id, second.id};
+                gameType = requestedType;
+                activePack = requestedPack;
+                roundsPerMatch = requestedRounds == 10 || requestedRounds == 20
+                        ? requestedRounds : 5;
+                round = 1;
+            }
+            if (("cards".equals(requestedType) || "cards-deck".equals(requestedType))
+                    && cardsForPack(activePack).isEmpty()) {
+                notifyRoom("El paquete seleccionado no contiene cartas utilizables.");
+                return;
+            }
             board = new int[9];
+            rpsChoices = new int[]{-1, -1};
+            roundCards = new CardGameRules.Card[2];
+            hasDrawn = new boolean[2];
+            hasThrown = new boolean[2];
+            roundComplete = false;
+            lastCardResult = null;
             gameStarted = true;
             gameOver = false;
             paused = false;
             winnerId = null;
-            round++;
-            turnId = random.nextBoolean() ? first.id : second.id;
-            broadcastState("¡Partida " + round + "! " + playerName(turnId) + " empieza.");
+            turnId = "ttt".equals(gameType)
+                    ? gamePlayers[random.nextBoolean() ? 0 : 1] : null;
+            String notice;
+            if ("ttt".equals(gameType)) {
+                notice = "¡Tres en raya! " + playerName(turnId) + " empieza.";
+            } else if ("rps".equals(gameType)) {
+                notice = "¡Piedra, papel o tijera! Elegid a la vez.";
+            } else if ("cards-deck".equals(gameType)) {
+                notice = "Mazo barajado · ronda " + round + " de " + roundsPerMatch + ". Sacad una carta.";
+            } else if ("cards-deck".equals(gameType)) {
+                notice = "Mazo barajado · ronda " + round + " de " + roundsPerMatch
+                        + ". Sacad una carta.";
+            } else {
+                notice = "Ronda " + round + " de " + roundsPerMatch + ". Sacad una carta.";
+            }
+            broadcastState(notice);
+        }
+    }
+
+    boolean isAwaitingNextRound() {
+        synchronized (roomLock) {
+            return gameStarted && roundComplete && !gameOver
+                    && (isCardGame() || "rps".equals(gameType));
         }
     }
 
     void stop() {
-        if (!running.compareAndSet(true, false)) {
-            return;
-        }
-        try {
-            serverSocket.close();
-        } catch (IOException ignored) {
+        if (running.compareAndSet(true, false)) {
+            try {
+                serverSocket.close();
+            } catch (IOException ignored) {
+            }
         }
         synchronized (roomLock) {
             for (Player player : players.values()) {
@@ -120,7 +248,9 @@ final class LocalGameServer {
                 }
             }
             players.clear();
+            selectedDecks.clear();
         }
+        collectionStore.close();
     }
 
     private void acceptLoop() {
@@ -177,11 +307,12 @@ final class LocalGameServer {
                 }
             }
             String[] parts = request.split(" ");
-            if (parts.length < 2 || !"GET".equals(parts[0])) {
-                writeHttp(out, 405, "Method Not Allowed", "Only GET is supported.");
+            if (parts.length < 2) {
+                writeHttp(out, 400, "Bad Request", "Malformed request.");
                 return;
             }
             String path = parts[1].split("\\?", 2)[0];
+            String method = parts[0];
             if ("websocket".equalsIgnoreCase(headers.get("upgrade"))) {
                 String key = queryValue(parts[1], "key");
                 if (!"/ws".equals(path) || !roomKey.equals(key)
@@ -200,28 +331,94 @@ final class LocalGameServer {
                 client.run(in);
                 return;
             }
-            if ("/health".equals(path)) {
-                writeHttp(out, 200, "OK", "{\"status\":\"ok\"}");
+            if ("POST".equals(method)) {
+                if (!"/profile/import".equals(path)
+                        || !roomKey.equals(queryValue(parts[1], "key"))) {
+                    writeHttp(out, 404, "Not Found", "Not found.");
+                    return;
+                }
+                String playerId = queryValue(parts[1], "player");
+                String profileToken = queryValue(parts[1], "token");
+                String lengthValue = headers.get("content-length");
+                int length;
+                try {
+                    length = Integer.parseInt(lengthValue == null ? "" : lengthValue);
+                } catch (NumberFormatException invalidLength) {
+                    writeHttp(out, 411, "Length Required", "A valid content length is required.");
+                    return;
+                }
+                if (!isPlayerId(playerId) || !isAuthorizedPlayer(playerId, profileToken)
+                        || length < 2 || length > 2 * 1024 * 1024) {
+                    writeHttp(out, 400, "Bad Request", "Invalid player or profile size.");
+                    return;
+                }
+                byte[] body = readExactly(in, length);
+                try {
+                    JSONObject backup = new JSONObject(new String(body, StandardCharsets.UTF_8));
+                    collectionStore.importProfile(playerId, backup, cardsById);
+                } catch (JSONException | IllegalArgumentException invalidBackup) {
+                    writeHttp(out, 400, "Bad Request", "Profile backup is invalid: "
+                            + invalidBackup.getMessage());
+                    return;
+                }
+                writeHttp(out, 200, "OK", "{\"status\":\"imported\"}");
                 return;
             }
-            if (!"/".equals(path)) {
-                writeHttp(out, 404, "Not Found", "Not found.");
+            if (!"GET".equals(method)) {
+                writeHttp(out, 405, "Method Not Allowed", "Only GET and profile import are supported.");
+                return;
+            }
+            if ("/health".equals(path)) {
+                writeHttp(out, 200, "OK", "{\"status\":\"ok\"}");
                 return;
             }
             if (!roomKey.equals(queryValue(parts[1], "key"))) {
                 writeHttp(out, 403, "Forbidden", "Use the full Duelora invitation link.");
                 return;
             }
-            byte[] page;
-            try (InputStream asset = assets.open("index.html")) {
-                page = readFully(asset, 512 * 1024);
+            if (path.matches("/profile/[A-Za-z0-9_-]{16,48}\\.json")) {
+                String playerId = path.substring("/profile/".length(), path.length() - 5);
+                if (!isAuthorizedPlayer(playerId, queryValue(parts[1], "token"))) {
+                    writeHttp(out, 404, "Not Found", "Player profile not found.");
+                    return;
+                }
+                JSONObject backup = collectionStore.exportProfile(playerId);
+                byte[] data = backup.toString().getBytes(StandardCharsets.UTF_8);
+                if (data.length > 2 * 1024 * 1024) {
+                    writeHttp(out, 413, "Payload Too Large", "Profile backup exceeds 2 MiB.");
+                    return;
+                }
+                writeHttpBytes(out, 200, "OK", "application/json; charset=utf-8", data);
+                return;
             }
-            out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-                    + "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
-                    + "Content-Length: " + page.length + "\r\nConnection: close\r\n\r\n")
-                    .getBytes(StandardCharsets.US_ASCII));
-            out.write(page);
-            out.flush();
+            String assetPath;
+            String contentType;
+            if ("/".equals(path)) {
+                assetPath = "index.html";
+                contentType = "text/html; charset=utf-8";
+            } else if ("/rarities.json".equals(path)) {
+                assetPath = "cards/catalog/rarities.json";
+                contentType = "application/json; charset=utf-8";
+            } else if ("/packs.json".equals(path)) {
+                assetPath = "cards/catalog/packs.json";
+                contentType = "application/json; charset=utf-8";
+            } else if (path.matches("/cards/C[0-9]{3}\\.svg")) {
+                String cardId = path.substring("/cards/".length(), path.length() - 4);
+                if (!cardsById.containsKey(cardId)) {
+                    writeHttp(out, 404, "Not Found", "Card art not found.");
+                    return;
+                }
+                assetPath = "cards/" + cardId + ".svg";
+                contentType = "image/svg+xml; charset=utf-8";
+            } else {
+                writeHttp(out, 404, "Not Found", "Not found.");
+                return;
+            }
+            byte[] page;
+            try (InputStream asset = assets.open(assetPath)) {
+                page = readFully(asset, 2 * 1024 * 1024);
+            }
+            writeHttpBytes(out, 200, "OK", contentType, page);
         } catch (Exception e) {
             Log.w("DueloraServer", "Client request failed (" + e.getClass().getSimpleName() + ")");
         } finally {
@@ -271,6 +468,37 @@ final class LocalGameServer {
                 }
                 if ("move".equals(type)) {
                     move(client, message.optInt("cell", -1));
+                } else if ("choice".equals(type)) {
+                    choose(client, message.optInt("choice", -1));
+                } else if ("draw".equals(type)) {
+                    drawCard(client);
+                } else if ("throw".equals(type)) {
+                    throwCard(client);
+                } else if ("collection_page".equals(type)) {
+                    sendCollectionPage(client, message);
+                } else if ("claim_daily".equals(type)) {
+                    claimDaily(client);
+                } else if ("open_pack".equals(type)) {
+                    openPack(client, message.optString("pack", "*"),
+                            Math.max(1, Math.min(10, message.optInt("count", 1))));
+                } else if ("craft_card".equals(type)) {
+                    craftCard(client, message.optString("cardId", ""));
+                } else if ("favorite_card".equals(type)) {
+                    favoriteCard(client, message);
+                } else if ("save_deck".equals(type)) {
+                    saveDeck(client, message);
+                } else if ("delete_deck".equals(type)) {
+                    deleteDeck(client, message.optString("deckId", ""));
+                } else if ("select_deck".equals(type)) {
+                    selectDeck(client, message.optString("deckId", ""));
+                } else if ("list_decks".equals(type)) {
+                    sendDecks(client);
+                } else if ("auto_deck".equals(type)) {
+                    suggestDeck(client, message.optInt("size", 10),
+                            Math.max(1, Math.min(4, message.optInt("maxDuplicates", 2))));
+                } else if ("profile".equals(type)) {
+                    sendProfile(client);
+                    sendDecks(client);
                 }
             }
         } catch (JSONException e) {
@@ -287,6 +515,10 @@ final class LocalGameServer {
         }
         String requestedId = message.optString("id", "");
         Player player = players.get(requestedId);
+        if (player != null && !collectionStore.authenticate(
+                player.id, message.optString("profileToken", ""))) {
+            player = null;
+        }
         if (player == null && players.size() >= MAX_CLIENTS) {
             client.send(new JSONObject().put("type", "error").put("message",
                     "La sala está llena (máximo 8 jugadores)."));
@@ -294,8 +526,12 @@ final class LocalGameServer {
             return;
         }
         if (player == null) {
-            player = new Player(randomToken());
+            String stableId = isPlayerId(requestedId)
+                    && collectionStore.authenticate(requestedId,
+                    message.optString("profileToken", "")) ? requestedId : randomToken();
+            player = new Player(stableId);
             players.put(player.id, player);
+            collectionStore.createProfile(player.id, new ArrayList<>(cardsById.values()), random);
         }
         if (player.connection != null && player.connection != client) {
             player.connection.close();
@@ -306,7 +542,21 @@ final class LocalGameServer {
         player.connection = client;
         client.id = player.id;
         client.send(new JSONObject().put("type", "welcome").put("id", player.id)
-                .put("room", roomKey));
+                .put("room", roomKey)
+                .put("profileToken", collectionStore.profileToken(player.id)));
+        client.send(new JSONObject().put("type", "profile_update")
+                .put("profile", collectionStore.profile(player.id, cardsById.size())));
+        client.send(new JSONObject().put("type", "decks")
+                .put("decks", collectionStore.decks(player.id))
+                .put("selected", selectedDecks.get(player.id)));
+        int index = gamePlayerIndex(player.id);
+        if (isCardGame() && index >= 0 && hasDrawn[index] && !roundComplete) {
+            client.send(new JSONObject().put("type", "private_card")
+                    .put("round", round).put("card", cardJson(roundCards[index])));
+        }
+        if (isCardGame() && index >= 0 && roundComplete && lastCardResult != null) {
+            sendReveal(client);
+        }
         if (paused && isGamePlayer(player.id)) {
             paused = !gamePlayerOnline();
         }
@@ -315,7 +565,8 @@ final class LocalGameServer {
     }
 
     private void move(Client client, int cell) throws JSONException {
-        if (!gameStarted || gameOver || paused || !client.id.equals(turnId)
+        if (!"ttt".equals(gameType) || !gameStarted || gameOver || paused
+                || !client.id.equals(turnId)
                 || cell < 0 || cell >= board.length || board[cell] != 0
                 || !isGamePlayer(client.id)) {
             client.send(error("Movimiento no válido o no es tu turno."));
@@ -325,18 +576,562 @@ final class LocalGameServer {
         int winner = winner();
         if (winner != 0) {
             gameOver = true;
+            roundComplete = true;
             winnerId = winner == 1 ? gamePlayers[0] : gamePlayers[1];
             players.get(winnerId).score += 100;
+            awardRound(winnerId);
             broadcastState(playerName(winnerId) + " gana esta ronda · +100 puntos.");
         } else if (isDraw()) {
             gameOver = true;
+            roundComplete = true;
             players.get(gamePlayers[0]).score += 50;
             players.get(gamePlayers[1]).score += 50;
+            awardRound(null);
             broadcastState("Empate · +50 puntos para cada jugador.");
         } else {
             turnId = client.id.equals(gamePlayers[0]) ? gamePlayers[1] : gamePlayers[0];
             broadcastState("Turno de " + playerName(turnId) + ".");
         }
+    }
+
+    private void choose(Client client, int choice) throws JSONException {
+        int playerIndex = gamePlayerIndex(client.id);
+        if (!"rps".equals(gameType) || !gameStarted || gameOver || paused
+                || playerIndex < 0 || choice < 0 || choice > 2
+                || rpsChoices[playerIndex] != -1) {
+            client.send(error("Elección no válida para esta ronda."));
+            return;
+        }
+        rpsChoices[playerIndex] = choice;
+        if (rpsChoices[0] == -1 || rpsChoices[1] == -1) {
+            broadcastState(playerName(client.id) + " ya ha elegido; esperando al rival.");
+            return;
+        }
+        int result = (rpsChoices[0] - rpsChoices[1] + 3) % 3;
+        roundComplete = true;
+        gameOver = round >= roundsPerMatch;
+        if (result == 0) {
+            players.get(gamePlayers[0]).score += 50;
+            players.get(gamePlayers[1]).score += 50;
+            awardRound(null);
+            broadcastState("Empate · +50 puntos para cada jugador.");
+        } else {
+            winnerId = result == 1 ? gamePlayers[0] : gamePlayers[1];
+            players.get(winnerId).score += 100;
+            awardRound(winnerId);
+            broadcastState(playerName(winnerId) + " gana · +100 puntos.");
+        }
+    }
+
+    private void drawCard(Client client) throws JSONException {
+        int index = gamePlayerIndex(client.id);
+        if (!isCardGame() || !gameStarted || gameOver || paused || index < 0) {
+            client.send(error("No puedes sacar una carta ahora."));
+            return;
+        }
+        if (hasDrawn[index]) {
+            client.send(new JSONObject().put("type", "private_card")
+                    .put("round", round).put("card", cardJson(roundCards[index])));
+            return;
+        }
+        roundCards[index] = "cards-deck".equals(gameType)
+                ? battleDecks.get(index).get((round - 1) % battleDecks.get(index).size())
+                : randomCard();
+        hasDrawn[index] = true;
+        client.send(new JSONObject().put("type", "private_card")
+                .put("round", round).put("card", cardJson(roundCards[index])));
+        broadcastState(playerName(client.id) + " ha sacado su carta.");
+    }
+
+    private void throwCard(Client client) throws JSONException {
+        int index = gamePlayerIndex(client.id);
+        if (!isCardGame() || !gameStarted || gameOver || paused
+                || index < 0 || !hasDrawn[index] || hasThrown[index]) {
+            client.send(error("Primero saca tu carta y lánzala una sola vez."));
+            return;
+        }
+        hasThrown[index] = true;
+        if (!hasThrown[0] || !hasThrown[1]) {
+            broadcastState(playerName(client.id) + " ha lanzado; esperando al rival.");
+            return;
+        }
+        lastLuckFirst = random.nextInt(501);
+        lastLuckSecond = random.nextInt(501);
+        lastCardResult = CardGameRules.resolve(roundCards[0], roundCards[1],
+                lastLuckFirst, lastLuckSecond);
+        players.get(gamePlayers[0]).score += lastCardResult.firstPoints;
+        players.get(gamePlayers[1]).score += lastCardResult.secondPoints;
+        awardRound(lastCardResult.firstPoints > lastCardResult.secondPoints
+                ? gamePlayers[0] : lastCardResult.secondPoints > lastCardResult.firstPoints
+                ? gamePlayers[1] : null);
+        roundComplete = true;
+        gameOver = round >= roundsPerMatch;
+        String resultText = lastCardResult.draw ? "Empate: +50 puntos para cada jugador."
+                : playerName(lastCardResult.firstPoints > 0 ? gamePlayers[0] : gamePlayers[1])
+                    + " gana la ronda.";
+        broadcastState(resultText);
+        broadcastReveal();
+    }
+
+    private void broadcastReveal() {
+        for (Player player : players.values()) {
+            if (player.connection != null) {
+                sendReveal(player.connection);
+            }
+        }
+    }
+
+    private void sendReveal(Client client) {
+        try {
+            JSONObject reveal = new JSONObject();
+            reveal.put("type", "reveal");
+            reveal.put("round", round);
+            reveal.put("first", cardJson(roundCards[0]));
+            reveal.put("second", cardJson(roundCards[1]));
+            reveal.put("firstScore", lastCardResult.firstScore);
+            reveal.put("secondScore", lastCardResult.secondScore);
+            reveal.put("firstPoints", lastCardResult.firstPoints);
+            reveal.put("secondPoints", lastCardResult.secondPoints);
+            reveal.put("firstLuck", lastLuckFirst);
+            reveal.put("secondLuck", lastLuckSecond);
+            client.send(reveal);
+        } catch (JSONException e) {
+            Log.e("DueloraServer", "Unable to encode card reveal");
+        }
+    }
+
+    private boolean isCardGame() {
+        return "cards".equals(gameType) || "cards-deck".equals(gameType);
+    }
+
+    private List<CardGameRules.Card> resolveDeck(JSONArray cardIds) throws JSONException {
+        List<CardGameRules.Card> deck = new ArrayList<>();
+        for (int i = 0; i < cardIds.length(); i++) {
+            CardGameRules.Card card = cardsById.get(cardIds.getString(i));
+            if (card == null) throw new IllegalArgumentException("Deck references an unknown card.");
+            deck.add(card);
+        }
+        Collections.shuffle(deck, random);
+        return deck;
+    }
+
+    private void awardRound(String winnerId) {
+        for (String id : gamePlayers) {
+            boolean won = id.equals(winnerId);
+            int coins = winnerId == null ? 25 : won ? 50 : 15;
+            int xp = winnerId == null ? 50 : won ? 100 : 25;
+            collectionStore.awardMatch(id, coins, xp, won);
+            Player player = players.get(id);
+            if (player != null && player.connection != null) {
+                try {
+                    player.connection.send(new JSONObject().put("type", "profile_update")
+                            .put("profile", collectionStore.profile(id, cardsById.size())));
+                } catch (JSONException e) {
+                    Log.e("DueloraServer", "Unable to update player profile", e);
+                }
+            }
+        }
+    }
+
+    private void sendCollectionPage(Client client, JSONObject request) throws JSONException {
+        String query = request.optString("query", "").trim().toLowerCase(Locale.ROOT);
+        if (query.length() > 64) {
+            client.send(error("La búsqueda admite hasta 64 caracteres."));
+            return;
+        }
+        String pack = request.optString("pack", "");
+        String status = request.optString("status", "owned");
+        int offset = Math.max(0, Math.min(10000, request.optInt("offset", 0)));
+        int limit = Math.max(1, Math.min(40, request.optInt("limit", 30)));
+        Map<String, CollectionStore.InventoryItem> inventory = collectionStore.inventory(client.id);
+        JSONArray rows = new JSONArray();
+        int matched = 0;
+        boolean hasMore = false;
+        for (CardGameRules.Card card : cardsById.values()) {
+            CollectionStore.InventoryItem item = inventory.get(card.id);
+            boolean owned = item != null;
+            if ("owned".equals(status) && !owned) continue;
+            if ("missing".equals(status) && owned) continue;
+            if (!pack.isEmpty() && !pack.equals(card.pack)) continue;
+            if (!query.isEmpty() && !(card.name.toLowerCase(Locale.ROOT).contains(query)
+                    || card.franchise.toLowerCase(Locale.ROOT).contains(query))) continue;
+            if (matched++ < offset) continue;
+            if (rows.length() >= limit) {
+                hasMore = true;
+                break;
+            }
+            JSONObject row = cardJson(card);
+            row.put("owned", owned);
+            row.put("quantity", owned ? item.quantity : 0);
+            row.put("favorite", owned && item.favorite);
+            row.put("variant", owned ? item.variant : "normal");
+            row.put("obtainedAt", owned ? item.obtainedAt : JSONObject.NULL);
+            rows.put(row);
+        }
+        client.send(new JSONObject().put("type", "collection_page")
+                .put("requestId", request.optString("requestId", ""))
+                .put("offset", offset).put("hasMore", hasMore).put("cards", rows)
+                .put("profile", collectionStore.profile(client.id, cardsById.size())));
+    }
+
+    private void claimDaily(Client client) throws JSONException {
+        String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        List<CardGameRules.Card> rewards = new ArrayList<>();
+        for (int i = 0; i < 3; i++) rewards.add(randomCardFromPool("*", 0));
+        if (!collectionStore.claimDaily(client.id, date, rewards)) {
+            client.send(error("Ya reclamaste la recompensa diaria de hoy."));
+            return;
+        }
+        JSONArray cards = new JSONArray();
+        for (CardGameRules.Card card : rewards) cards.put(cardJson(card));
+        client.send(new JSONObject().put("type", "reward")
+                .put("message", "Recompensa diaria: 150 monedas, 50 XP y 3 cartas.")
+                .put("cards", cards));
+        sendProfile(client);
+    }
+
+    private void openPack(Client client, String packId, int packCount) throws JSONException {
+        if (!"*".equals(packId) && !packNames.containsKey(packId)) {
+            client.send(error("Ese paquete no está instalado en el anfitrión."));
+            return;
+        }
+        JSONObject profile = collectionStore.profile(client.id, cardsById.size());
+        int cost = 100 * packCount;
+        if (profile.optInt("coins") < cost) {
+            client.send(error("No tienes monedas suficientes para esa cantidad de sobres."));
+            return;
+        }
+        List<CardGameRules.Card> rewards = new ArrayList<>();
+        int pity = profile.optInt("pity");
+        for (int i = 0; i < packCount * 5; i++) {
+            CardGameRules.Card card = randomCardFromPool(packId, pity >= 9 ? 3 : 0);
+            rewards.add(card);
+            pity = CollectionStore.rarityRank(card.rarity)
+                    >= CollectionStore.rarityRank("epica") ? 0 : pity + 1;
+        }
+        if (!collectionStore.purchasePack(client.id, cost, rewards)) {
+            client.send(error("No hay monedas suficientes para abrir los sobres."));
+            return;
+        }
+        JSONArray cards = new JSONArray();
+        for (CardGameRules.Card card : rewards) cards.put(cardJson(card));
+        client.send(new JSONObject().put("type", "pack_opened")
+                .put("cards", cards).put("cost", cost));
+        sendProfile(client);
+    }
+
+    private void craftCard(Client client, String cardId) throws JSONException {
+        CardGameRules.Card card = cardsById.get(cardId);
+        if (card == null || !collectionStore.craft(client.id, card, 1)) {
+            client.send(error("No tienes suficientes materiales para crear esa carta."));
+            return;
+        }
+        client.send(new JSONObject().put("type", "crafted").put("card", cardJson(card)));
+        sendProfile(client);
+    }
+
+    private void favoriteCard(Client client, JSONObject request) throws JSONException {
+        String cardId = request.optString("cardId", "");
+        if (!cardsById.containsKey(cardId)
+                || !collectionStore.setFavorite(client.id, cardId,
+                request.optBoolean("favorite", false))) {
+            client.send(error("Solo puedes marcar como favorita una carta que posees."));
+            return;
+        }
+        client.send(new JSONObject().put("type", "favorite_saved").put("cardId", cardId));
+        sendProfile(client);
+    }
+
+    private void saveDeck(Client client, JSONObject request) throws JSONException {
+        JSONArray cards = request.optJSONArray("cards");
+        if (cards == null) {
+            client.send(error("Faltan cartas para guardar el mazo."));
+            return;
+        }
+        try {
+            collectionStore.saveDeck(client.id, request.optString("deckId", randomToken()),
+                    request.optString("name", ""), cards, request.optString("cover", ""),
+                    Math.max(1, Math.min(4, request.optInt("maxDuplicates", 2))),
+                    cardsById);
+            sendDecks(client);
+        } catch (IllegalArgumentException e) {
+            client.send(error(e.getMessage()));
+        }
+    }
+
+    private void deleteDeck(Client client, String deckId) throws JSONException {
+        if (!collectionStore.deleteDeck(client.id, deckId)) {
+            client.send(error("No se encontró ese mazo."));
+            return;
+        }
+        selectedDecks.remove(client.id);
+        sendDecks(client);
+    }
+
+    private void selectDeck(Client client, String deckId) throws JSONException {
+        if (gameStarted && !gameOver && !roundComplete) {
+            client.send(error("No puedes cambiar el mazo durante una partida."));
+            return;
+        }
+        JSONArray cards = collectionStore.deckCards(client.id, deckId);
+        if (!CollectionStore.isDeckSize(cards.length())) {
+            client.send(error("Elige un mazo válido de 10, 20, 30 o 40 cartas."));
+            return;
+        }
+        selectedDecks.put(client.id, deckId);
+        sendDecks(client);
+        broadcastState(playerName(client.id) + " ha preparado su mazo.");
+    }
+
+    private void suggestDeck(Client client, int size, int maxDuplicates) throws JSONException {
+        if (!CollectionStore.isDeckSize(size)) {
+            client.send(error("Elige un mazo de 10, 20, 30 o 40 cartas."));
+            return;
+        }
+        Map<String, CollectionStore.InventoryItem> owned = collectionStore.inventory(client.id);
+        List<CardGameRules.Card> candidates = new ArrayList<>();
+        for (Map.Entry<String, CollectionStore.InventoryItem> entry : owned.entrySet()) {
+            CardGameRules.Card card = cardsById.get(entry.getKey());
+            if (card == null) continue;
+            int count = Math.min(maxDuplicates, entry.getValue().quantity);
+            for (int i = 0; i < count; i++) candidates.add(card);
+        }
+        Collections.shuffle(candidates, random);
+        Collections.sort(candidates, (first, second) -> Integer.compare(
+                cardBalance(second), cardBalance(first)));
+        JSONArray suggestion = new JSONArray();
+        Map<String, Integer> copies = new HashMap<>();
+        int premium = 0;
+        int mythical = 0;
+        for (CardGameRules.Card card : candidates) {
+            int count = copies.containsKey(card.id) ? copies.get(card.id) : 0;
+            if (count >= maxDuplicates) continue;
+            boolean high = CollectionStore.rarityRank(card.rarity)
+                    >= CollectionStore.rarityRank("legendaria");
+            boolean mythic = "mitica".equals(card.rarity);
+            if ((high && premium >= size / 3)
+                    || (mythic && mythical >= Math.max(1, size / 10))) continue;
+            suggestion.put(card.id);
+            copies.put(card.id, count + 1);
+            if (high) premium++;
+            if (mythic) mythical++;
+            if (suggestion.length() == size) break;
+        }
+        if (suggestion.length() != size) {
+            client.send(error("No tienes suficientes cartas para ese mazo equilibrado."));
+            return;
+        }
+        client.send(new JSONObject().put("type", "deck_suggestion").put("cards", suggestion));
+    }
+
+    private static int cardBalance(CardGameRules.Card card) {
+        int score = card.attack + card.defense;
+        if ("reflejo".equals(card.power) || "contra".equals(card.power)) score += 40;
+        if ("escudo".equals(card.power) || "anular".equals(card.power)) score += 25;
+        return score;
+    }
+
+    private void sendDecks(Client client) throws JSONException {
+        client.send(new JSONObject().put("type", "decks")
+                .put("decks", collectionStore.decks(client.id))
+                .put("selected", selectedDecks.get(client.id)));
+    }
+
+    private void sendProfile(Client client) throws JSONException {
+        client.send(new JSONObject().put("type", "profile_update")
+                .put("profile", collectionStore.profile(client.id, cardsById.size())));
+    }
+
+    private CardGameRules.Card randomCardFromPool(String packId, int minimumRarity) {
+        List<String> eligibleRarities = new ArrayList<>();
+        int total = 0;
+        for (Map.Entry<String, Integer> entry : rarityWeights.entrySet()) {
+            if (CollectionStore.rarityRank(entry.getKey()) < minimumRarity) continue;
+            boolean hasCards = false;
+            for (CardGameRules.Card card : cardsByRarity.get(entry.getKey())) {
+                if ("*".equals(packId) || packId.equals(card.pack)) {
+                    hasCards = true;
+                    break;
+                }
+            }
+            if (hasCards) {
+                eligibleRarities.add(entry.getKey());
+                total += entry.getValue();
+            }
+        }
+        if (total == 0) return randomCardFromPool(packId, 0);
+        int roll = random.nextInt(total);
+        String selected = eligibleRarities.get(eligibleRarities.size() - 1);
+        for (String rarity : eligibleRarities) {
+            roll -= rarityWeights.get(rarity);
+            if (roll < 0) {
+                selected = rarity;
+                break;
+            }
+        }
+        List<CardGameRules.Card> eligible = new ArrayList<>();
+        for (CardGameRules.Card card : cardsByRarity.get(selected)) {
+            if ("*".equals(packId) || packId.equals(card.pack)) eligible.add(card);
+        }
+        return eligible.get(random.nextInt(eligible.size()));
+    }
+
+    private void loadCards() throws IOException, JSONException {
+        byte[] catalogBytes = readAsset("cards/catalog/cards.json", 16 * 1024 * 1024);
+        byte[] rarityBytes = readAsset("cards/catalog/rarities.json", 64 * 1024);
+        byte[] packBytes = readAsset("cards/catalog/packs.json", 256 * 1024);
+        JSONArray catalog = new JSONArray(new String(catalogBytes, StandardCharsets.UTF_8));
+        JSONArray packs = new JSONArray(new String(packBytes, StandardCharsets.UTF_8));
+        for (int i = 0; i < packs.length(); i++) {
+            JSONObject pack = packs.getJSONObject(i);
+            String id = pack.getString("id");
+            if (!id.matches("[a-z0-9][a-z0-9-]{0,62}") || packNames.containsKey(id)) {
+                throw new IOException("Invalid or duplicate catalog pack: " + id);
+            }
+            packNames.put(id, pack.getString("name"));
+            packCounts.put(id, pack.getInt("active_count"));
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(catalogBytes);
+            digest.update(rarityBytes);
+            digest.update(packBytes);
+            catalogHash = hex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IOException("SHA-256 is unavailable.", impossible);
+        }
+        if (catalog.length() == 0 || catalog.length() > 25000) {
+            throw new IOException("The installed card pack count is outside supported limits.");
+        }
+        Map<String, Integer> loadedPackCounts = new HashMap<>();
+        for (int i = 0; i < catalog.length(); i++) {
+            JSONObject row = catalog.getJSONObject(i);
+            String id = row.getString("id");
+            String rarity = row.getString("rareza");
+            String art = row.optString("arte", "");
+            String packId = row.optString("pack", "");
+            boolean originalArt = id.matches("C[0-9]{3}")
+                    && art.matches("assets/C[0-9]{3}\\.svg")
+                    && id.equals(art.substring("assets/".length(), art.length() - 4));
+            boolean textOnlyPackCard = (id.matches("WQ[1-9][0-9]*")
+                    || id.matches("ARK[0-9]{4}")) && art.isEmpty();
+            if ((!originalArt && !textOnlyPackCard)
+                    || !row.has("nombre") || !row.has("ataque") || !row.has("defensa")
+                    || !row.has("poder") || cardsById.containsKey(id)
+                    || !packNames.containsKey(packId)) {
+                throw new IOException("Invalid or duplicate card pack entry: " + id);
+            }
+            CardGameRules.Card card = new CardGameRules.Card(id, row.getString("nombre"),
+                    rarity, row.getInt("ataque"), row.getInt("defensa"),
+                    row.getString("poder"), art, packId,
+                    row.optString("franquicia", "Duelora Original"),
+                    row.optString("source_url", ""), row.optString("metadata_license", "MIT"),
+                    row.optString("image_license", "MIT"));
+            if (card.attack < 0 || card.defense < 0
+                    || !isSupportedPower(card.power)) {
+                throw new IOException("Invalid card stats or power: " + id);
+            }
+            cardsById.put(id, card);
+            loadedPackCounts.put(packId, loadedPackCounts.containsKey(packId)
+                    ? loadedPackCounts.get(packId) + 1 : 1);
+            if (!cardsByRarity.containsKey(rarity)) {
+                cardsByRarity.put(rarity, new ArrayList<>());
+            }
+            cardsByRarity.get(rarity).add(card);
+        }
+        JSONArray rarities = new JSONArray(new String(rarityBytes, StandardCharsets.UTF_8));
+        int weightTotal = 0;
+        for (int i = 0; i < rarities.length(); i++) {
+            JSONObject rarity = rarities.getJSONObject(i);
+            String name = rarity.getString("rareza");
+            int weight = rarity.getInt("peso");
+            if (weight <= 0) {
+                throw new IOException("Invalid rarity weight: " + name);
+            }
+            if (cardsByRarity.get(name) == null) {
+                cardsByRarity.put(name, new ArrayList<>());
+            }
+            rarityWeights.put(name, weight);
+            weightTotal += weight;
+        }
+        if (weightTotal != 100) {
+            throw new IOException("Rarity weights must total exactly 100.");
+        }
+        for (String id : packNames.keySet()) {
+            if (loadedPackCounts.get(id) == null
+                    || loadedPackCounts.get(id).intValue() != packCounts.get(id).intValue()) {
+                throw new IOException("Installed pack card count does not match manifest: " + id);
+            }
+        }
+        for (String rarity : cardsByRarity.keySet()) {
+            if (!rarityWeights.containsKey(rarity)) {
+                throw new IOException("Card catalog uses an unknown rarity: " + rarity);
+            }
+        }
+    }
+
+    private byte[] readAsset(String name, int maximum) throws IOException {
+        try (InputStream input = assets.open(name)) {
+            return readFully(input, maximum);
+        }
+    }
+
+    private static boolean isSupportedPower(String power) {
+        return "ninguno".equals(power) || "doble".equals(power) || "contra".equals(power)
+                || "robo".equals(power) || "azar".equals(power) || "reflejo".equals(power)
+                || "anular".equals(power) || "escudo".equals(power);
+    }
+
+    private CardGameRules.Card randomCard() {
+        int total = 0;
+        Map<String, List<CardGameRules.Card>> eligible = new HashMap<>();
+        for (String rarity : cardsByRarity.keySet()) {
+            List<CardGameRules.Card> matches = new ArrayList<>();
+            for (CardGameRules.Card card : cardsByRarity.get(rarity)) {
+                if ("*".equals(activePack) || activePack.equals(card.pack)) {
+                    matches.add(card);
+                }
+            }
+            eligible.put(rarity, matches);
+            if (!matches.isEmpty()) {
+                total += rarityWeights.get(rarity);
+            }
+        }
+        int roll = random.nextInt(total);
+        String selected = null;
+        for (String rarity : cardsByRarity.keySet()) {
+            if (eligible.get(rarity).isEmpty()) {
+                continue;
+            }
+            roll -= rarityWeights.get(rarity);
+            if (roll < 0) {
+                selected = rarity;
+                break;
+            }
+        }
+        List<CardGameRules.Card> cards = eligible.get(selected);
+        return cards.get(random.nextInt(cards.size()));
+    }
+
+    private List<CardGameRules.Card> cardsForPack(String packId) {
+        List<CardGameRules.Card> result = new ArrayList<>();
+        for (CardGameRules.Card card : cardsById.values()) {
+            if ("*".equals(packId) || packId.equals(card.pack)) {
+                result.add(card);
+            }
+        }
+        return result;
+    }
+
+    private JSONObject cardJson(CardGameRules.Card card) throws JSONException {
+        return new JSONObject().put("id", card.id).put("name", card.name)
+                .put("rarity", card.rarity).put("attack", card.attack)
+                .put("defense", card.defense).put("power", card.power)
+                .put("art", card.id.matches("C[0-9]{3}")
+                        ? "/cards/" + card.id + ".svg" : "")
+                .put("pack", card.pack).put("franchise", card.franchise)
+                .put("sourceUrl", card.sourceUrl).put("metadataLicense", card.metadataLicense)
+                .put("imageLicense", card.imageLicense);
     }
 
     private void broadcastState(String notice) {
@@ -355,9 +1150,12 @@ final class LocalGameServer {
             state.put("type", "state");
             state.put("notice", notice == null ? "" : notice);
             for (Player player : players.values()) {
+                int gamePlayer = gamePlayerIndex(player.id);
                 JSONObject entry = new JSONObject().put("id", player.id)
                         .put("name", player.name).put("avatar", player.avatar)
-                        .put("score", player.score).put("online", player.online);
+                        .put("score", player.score).put("online", player.online)
+                        .put("chosen", gamePlayer >= 0 && rpsChoices[gamePlayer] >= 0)
+                        .put("deckSelected", selectedDecks.containsKey(player.id));
                 if (player.id.equals(gamePlayers[0])) {
                     entry.put("symbol", "X");
                 } else if (player.id.equals(gamePlayers[1])) {
@@ -367,6 +1165,13 @@ final class LocalGameServer {
             }
             state.put("players", roster);
             JSONObject game = new JSONObject();
+            game.put("type", gameType);
+            game.put("catalogHash", catalogHash);
+            game.put("catalogCards", cardsById.size());
+            game.put("poolPack", activePack);
+            game.put("poolPackName", "*".equals(activePack) ? "Todos los paquetes"
+                    : packNames.get(activePack));
+            game.put("poolCardCount", cardsForPack(activePack).size());
             game.put("started", gameStarted);
             game.put("over", gameOver);
             game.put("paused", paused);
@@ -374,6 +1179,13 @@ final class LocalGameServer {
             game.put("turn", turnId == null ? JSONObject.NULL : turnId);
             game.put("winner", winnerId == null ? JSONObject.NULL : winnerId);
             game.put("round", round);
+            game.put("rounds", roundsPerMatch);
+            game.put("roundComplete", roundComplete);
+            game.put("drawn", new JSONArray(hasDrawn));
+            game.put("thrown", new JSONArray(hasThrown));
+            if (roundComplete && "rps".equals(gameType)) {
+                game.put("choices", new JSONArray(rpsChoices));
+            }
             state.put("game", game);
         } catch (JSONException e) {
             Log.e("DueloraServer", "Unable to encode room state", e);
@@ -426,6 +1238,19 @@ final class LocalGameServer {
 
     private boolean isGamePlayer(String id) {
         return id != null && (id.equals(gamePlayers[0]) || id.equals(gamePlayers[1]));
+    }
+
+    private int gamePlayerIndex(String id) {
+        if (id == null) {
+            return -1;
+        }
+        if (id.equals(gamePlayers[0])) {
+            return 0;
+        }
+        if (id.equals(gamePlayers[1])) {
+            return 1;
+        }
+        return -1;
     }
 
     private String playerName(String id) {
@@ -499,7 +1324,11 @@ final class LocalGameServer {
         for (String part : target.substring(query + 1).split("&")) {
             String[] pair = part.split("=", 2);
             if (pair.length == 2 && name.equals(pair[0])) {
-                return pair[1];
+                try {
+                    return URLDecoder.decode(pair[1], "UTF-8");
+                } catch (java.io.UnsupportedEncodingException impossible) {
+                    throw new IllegalStateException("UTF-8 is unavailable.", impossible);
+                }
             }
         }
         return "";
@@ -538,12 +1367,46 @@ final class LocalGameServer {
         return out.toByteArray();
     }
 
+    private static byte[] readExactly(InputStream in, int length) throws IOException {
+        byte[] body = new byte[length];
+        int offset = 0;
+        while (offset < length) {
+            int count = in.read(body, offset, length - offset);
+            if (count < 0) throw new IOException("Truncated HTTP request body.");
+            offset += count;
+        }
+        return body;
+    }
+
+    private static boolean isPlayerId(String value) {
+        return value != null && value.matches("[A-Za-z0-9_-]{16,48}");
+    }
+
+    private boolean isKnownPlayer(String playerId) {
+        synchronized (roomLock) {
+            return players.containsKey(playerId);
+        }
+    }
+
+    private boolean isAuthorizedPlayer(String playerId, String token) {
+        synchronized (roomLock) {
+            return players.containsKey(playerId)
+                    && collectionStore.authenticate(playerId, token);
+        }
+    }
+
     private static void writeHttp(OutputStream out, int code, String status, String body)
             throws IOException {
         byte[] content = body.getBytes(StandardCharsets.UTF_8);
+        writeHttpBytes(out, code, status, "text/plain; charset=utf-8", content);
+    }
+
+    private static void writeHttpBytes(OutputStream out, int code, String status,
+                                       String contentType, byte[] content) throws IOException {
         out.write(("HTTP/1.1 " + code + " " + status + "\r\n"
-                + "Content-Type: text/plain; charset=utf-8\r\n"
+                + "Content-Type: " + contentType + "\r\n"
                 + "X-Content-Type-Options: nosniff\r\n"
+                + "Cache-Control: no-store\r\n"
                 + "Content-Length: " + content.length + "\r\n"
                 + "Connection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         out.write(content);

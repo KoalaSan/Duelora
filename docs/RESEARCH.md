@@ -16,4 +16,12 @@ Research date: 2026-12-23. Repository metadata was checked through the GitHub re
 
 Android Network Service Discovery is available through [`NsdManager`](https://developer.android.com/develop/connectivity/wifi/use-nsd) and is suitable for a later same-network discovery feature. The initial version deliberately uses a directly shareable IPv4 URL instead. Safari and modern browsers implement the [standard WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket); the client avoids camera, Web Bluetooth, service workers, and other APIs with secure-context restrictions. Plain local HTTP/WebSocket is therefore used without relying on iOS-specific APIs, but is not encrypted.
 
+### Collection and character metadata
+
+- The PokeAPI v2 endpoint `https://pokeapi.co/api/v2/pokemon?limit=100` responds with 1,351 names and a pagination link (checked 2026-12-23). The old `https://pokeapi.co/docs/v2` page returned 404 during this check; the API endpoint itself was reachable. GitHub lists the PokeAPI server repository code as BSD-3-Clause, but that is not a license grant for Pokémon names, game data, characters, or images. Duelora's adapter therefore writes pending metadata candidates only; they are not added to the redistributable catalog.
+- Wikidata structured metadata is CC0-1.0; the importer preserves QIDs and source URLs and fetches no images. Automated class matches require classification review, and CC0 metadata does not clear character art, trademarks, or underlying character rights.
+- Commons image licenses and attribution apply per file, while depictions may have separate underlying character rights. No automated character image ingestion is enabled.
+- `boardgame.io` (MIT) was considered for server-authoritative game state. It was not reused: its JavaScript server/runtime does not fit the app's dependency-free Java/Android build, and the card rules are compact enough to validate in the existing host.
+- The collection store uses Android `SQLiteOpenHelper`, not Room: the provided build is plain Java with no Gradle/AndroidX dependency support. The SQLite schema keeps player-owned inventory separate from catalog assets.
+
 The selected app license is MIT because the delivered implementation is original and currently has no vendored third-party source or runtime libraries. Android itself is supplied by the user's platform/build environment.

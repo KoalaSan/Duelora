@@ -1,0 +1,5 @@
+# Duelo de cartas
+Dos jugadores, 5, 10 o 20 rondas. Cada uno pulsa Sacar y luego Lanzar. No hay maná ni mazos. El servidor elige rareza según pesos 45/25/16/9/4/1 y luego carta uniforme de esa rareza. Sorteos independientes con reemplazo. Ocultar ambas cartas hasta confirmar lanzamiento. Tiempo máximo 20 segundos; ausencia pierde ronda.
+## Resolución simultánea
+Ataque base menos defensa rival, mínimo cero. Anular cancela poder rival; escudo bloquea poder rival también; si ambos se cancelan ninguno actúa. Resolver poderes restantes simultáneamente sobre valores base: doble multiplica ataque por 2; contra suma 400 si ataque base rival supera propio; robo suma 150 y resta 150 al rival; azar suma entre 0 y 500 determinado por servidor; reflejo suma mitad del ataque base rival; ninguno no modifica. Aplicar defensa al final y limitar a cero. Mayor resultado gana 100 puntos, empate 50 cada uno. Mostrar desglose. Gana mayor total tras todas las rondas. Empate final permitido.
+Sin compras, apuestas ni dinero real. Ajustar equilibrio mediante simulaciones antes de publicar.
