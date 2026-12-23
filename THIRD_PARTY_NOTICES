@@ -24,3 +24,5 @@ The optional `ark-creatures` catalog pack contains creature-name and category me
 - assets/duel.png — portada original de criaturas prehistóricas generada con OpenAI para Duelora.
 
 - res/drawable-nodpi/duelora_cards.png — icono original de Duelora Play generado con OpenAI.
+
+assets/illustrations contains original AI-generated artwork for Duelora created with OpenAI. These sheets provide portraits of original heroes, fantasy archetypes, wildlife and symbolic landscapes. No third-party game artwork is included in these sheets. T4–T9 are independent fictional settings.

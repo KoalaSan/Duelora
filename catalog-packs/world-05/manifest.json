@@ -1,0 +1,13 @@
+{
+  "id": "world-05",
+  "name": "T5 · Asfalto Eléctrico",
+  "category": "Carreras",
+  "season": 5,
+  "enabled": true,
+  "offline": true,
+  "version": 1,
+  "count": 6,
+  "source": "Duelora",
+  "metadata_license": "MIT",
+  "image_license": "Arte original de Duelora"
+}

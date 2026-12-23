@@ -1,0 +1,13 @@
+{
+  "id": "world-08",
+  "name": "T8 · Distrito Niebla",
+  "category": "Serie de misterio",
+  "season": 8,
+  "enabled": true,
+  "offline": true,
+  "version": 1,
+  "count": 6,
+  "source": "Duelora",
+  "metadata_license": "MIT",
+  "image_license": "Arte original de Duelora"
+}

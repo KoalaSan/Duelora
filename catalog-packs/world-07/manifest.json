@@ -1,0 +1,13 @@
+{
+  "id": "world-07",
+  "name": "T7 · Reliquias del Alba",
+  "category": "Cine de aventuras",
+  "season": 7,
+  "enabled": true,
+  "offline": true,
+  "version": 1,
+  "count": 6,
+  "source": "Duelora",
+  "metadata_license": "MIT",
+  "image_license": "Arte original de Duelora"
+}

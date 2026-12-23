@@ -1,0 +1,13 @@
+{
+  "id": "world-06",
+  "name": "T6 · Costa Ámbar",
+  "category": "Acción costera",
+  "season": 6,
+  "enabled": true,
+  "offline": true,
+  "version": 1,
+  "count": 6,
+  "source": "Duelora",
+  "metadata_license": "MIT",
+  "image_license": "Arte original de Duelora"
+}

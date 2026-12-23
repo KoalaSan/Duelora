@@ -176,6 +176,56 @@
       @keyframes flipIn{from{opacity:0;transform:perspective(500px) rotateY(100deg) translateY(-30px)}}
       @keyframes pulseWin{50%{transform:scale(1.05);filter:brightness(1.5)}}
     }
+    /* Shared frame for collection, hand, rewards and combat */
+    .rarity-comun{--metal:#b8cce1;--ink:#243951}
+    .rarity-poco_comun{--metal:#72f2ad;--ink:#105043}
+    .rarity-rara{--metal:#62caff;--ink:#103d81}
+    .rarity-epica{--metal:#e59eff;--ink:#4a2279}
+    .rarity-legendaria{--metal:#ffd671;--ink:#693416}
+    .rarity-mitica{--metal:#ff789b;--ink:#741c48}
+    #collectionList{grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr));gap:13px 10px}
+    #collectionList .collection-row,.card-face,#viewer .card-face,#revealedCards .card-face,#fan .playing{
+      padding:4px;gap:0;position:relative;isolation:isolate;border:2px solid transparent;
+      background:linear-gradient(155deg,var(--ink),#090f23 84%) padding-box,
+        linear-gradient(125deg,#fff8d5,var(--metal) 22%,var(--ink) 38%,var(--metal) 61%,white 69%,var(--metal) 76%,var(--ink)) border-box;
+      box-shadow:inset 0 0 0 2px #060818aa,0 6px 12px #02061588;overflow:hidden}
+    #collectionList .collection-row{justify-content:flex-start;border-radius:13px}
+    .card-body{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;position:relative;font-size:.94rem;line-height:1.12;padding-bottom:4px;cursor:pointer}
+    .collection-row .card-body .sigil,.card-face>.sigil,#fan .playing>.sigil{order:-2;margin:0 0 7px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:9px 9px 3px 3px;aspect-ratio:1;width:100%;background:#142036;border-bottom:2px solid var(--metal)}
+    .card-body .sigil img,.card-face .sigil img,#fan .playing>.sigil img,#revealedCards .sigil img{position:absolute;inset:0;width:100%;max-width:none;height:100%;max-height:none;object-fit:cover}
+    .sigil .seal{position:absolute;display:grid;place-items:center;inset:0;background:linear-gradient(160deg,#04081922,#02051677)}
+    .sigil .seal svg,#viewer .sigil .seal svg{width:44%;height:auto;max-height:62%;padding:6%;border-radius:50%;background:#080e26bd;border:2px solid var(--metal);box-shadow:0 0 0 4px #0711289e,0 0 20px var(--metal)}
+    .card-body .sigil:after,.card-face>.sigil:after{content:attr(data-rank);position:absolute;bottom:0;left:0;padding:4px 11px 3px 6px;clip-path:polygon(0 0,87% 0,100% 100%,0 100%);background:var(--metal);color:#091125;font-size:10px;font-weight:950;letter-spacing:.06em;text-transform:uppercase}
+    .card-body small{font-size:.68rem;line-height:1.3;margin:5px 2px;color:#cad4ed}
+    .card-body .power{display:flex;align-items:center;justify-content:space-evenly;gap:2px;background:#030a1c99;padding:5px 2px;border-radius:6px;margin-top:auto;font-size:.85rem}
+    .card-body .power svg{width:16px}
+    #collectionList .collection-row button{margin:2px 0;width:100%;min-height:34px;background:#ffffff12;border:1px solid #ffffff25;font-size:.74rem;border-radius:7px}
+    #collectionList .collection-row button.fav{position:absolute;top:7px;right:7px;width:36px;height:36px;border-radius:50%;background:#09152ccf;z-index:2}
+    .card-face{width:100%;border-radius:14px;overflow-wrap:anywhere}
+    .card-face h3{margin:5px 4px 8px;line-height:1.12}
+    .card-face .card-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;color:#fff;padding:3px 5px 9px}
+    .card-stats b{background:#070d21;border:1px solid var(--metal);padding:4px 7px;border-radius:9px;font-size:.85rem}
+    .card-stats b svg{width:17px;height:19px}
+    .card-stats span{width:100%;font-size:.85rem;color:var(--metal)}
+    .card-face>small{font-size:.68rem;line-height:1.4;margin:3px 7px}
+    #fan .playing{padding:2px;border-radius:7px;justify-content:flex-start;gap:2px}
+    #fan .playing>.sigil{flex:none;margin:0 0 2px;border-radius:5px}
+    #fan .playing strong{margin-top:auto;margin-bottom:4px}
+    #fan .playing[aria-pressed=true]{border-color:#ffed93;box-shadow:0 0 16px #fddb53cc}
+    #revealedCards .victor{outline:2px solid #ffeb84}
+    #revealedCards h3{font-size:.96rem}
+    #revealedCards .card-stats b{font-size:.75rem;padding:2px 3px}
+    #revealedCards .card-stats svg{width:13px}
+    #seasonStrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    #seasonStrip button{min-width:0;display:flex;align-items:center;gap:7px;text-align:left;font-size:.76rem;padding:5px;line-height:1.2}
+    #seasonStrip img{border-radius:8px;width:36px;height:43px;object-fit:cover}
+    #seasonStrip button:last-child{grid-column:span 2}
+    #seasonStrip button[aria-pressed=true]{background:#533480}
+    @media(min-width:570px){#seasonStrip{grid-template-columns:repeat(3,1fr)}#seasonStrip button:last-child{grid-column:auto}}
+    @media(prefers-reduced-motion:no-preference){
+      .rarity-mitica .sigil:before,.rarity-legendaria .sigil:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#fff5 50%,transparent 68%);animation:foil 5s ease-in-out infinite}
+      @keyframes foil{0%,55%{transform:translateX(-115%)}90%,100%{transform:translateX(115%)}}
+    }
   </style>
 </head>
 <body>
@@ -294,13 +344,14 @@
 
     </div>
     <div id="album"><div id="seasonStrip" aria-label="Temporadas disponibles"></div>
-      <p class="help">En planificación · T4 GTA V y T5 GTA VI. Sin cartas disponibles todavía.</p>
+      <p class="help">Elige una temporada para filtrarla. Toca otra vez para ver todas. Los escudos sobre paisajes identifican las cartas sin retrato.</p>
       <div class="collection-toolbar">
       <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
       <select id="collectionStatus" aria-label="Filtrar posesión">
         <option value="owned">Mis cartas</option>
         <option value="missing">Pendientes</option>
         <option value="all">Todas</option>
+        <option value="illustrated">Solo con retrato</option>
       </select>
       <select id="collectionPack" aria-label="Filtrar temporada">
         <option value="">Todas las temporadas</option>
@@ -457,14 +508,29 @@
   });
   $("drawButton").addEventListener("click", () => send({type: "draw"}));
   let hand=[], selectedSlot=-1, sentSlot=-1;
+  function displayName(card){
+    return String(card.name).split(" · ")[0];
+  }
+  function rankName(card){
+    return ({comun:"Común",poco_comun:"Inusual",rara:"Rara",epica:"Épica",legendaria:"Legendaria",mitica:"Mítica"})[card.rarity]||"";
+  }
   function miniature(card){
     const picture=document.createElement("span");
     picture.className="sigil";
+    picture.setAttribute("data-rank",rankName(card));
     if(card.art){
       const image=document.createElement("img");
       image.src=card.art+"?key="+encodeURIComponent(new URLSearchParams(location.search).get("key")||"");
-      image.alt=card.name;
+      image.alt=card.portrait?displayName(card):"Paisaje simbólico";
+      image.loading="lazy";
       picture.appendChild(image);
+      if(!card.portrait){
+        const seal=document.createElement("span");
+        seal.className="seal";seal.innerHTML=sigil(card);picture.appendChild(seal);
+      }else if(card.id?.startsWith("C")){
+        const hue=[0,178,28,270,80,330,160,40,205,296][Math.floor((Number(card.id.slice(1))-1)/10)%10];
+        image.setAttribute("style","filter:hue-rotate("+hue+"deg)");
+      }
     }else picture.innerHTML=sigil(card);
     return picture;
   }
@@ -490,7 +556,7 @@
       btn.className="playing rarity-"+card.rarity;
       const offset=i-(hand.length-1)/2;
       btn.setAttribute("style","--tilt:"+(offset*6)+"deg;--drop:"+(offset*offset*4)+"px;--delay:"+(i*45)+"ms");
-      name.textContent=card.name;
+      name.textContent=displayName(card);
       stats.textContent=card.attack+" / "+card.defense;
       btn.setAttribute("aria-label",card.name+", ataque "+card.attack+", defensa "+card.defense+", "+card.power);
       btn.append(miniature(card),name,stats);
@@ -731,7 +797,13 @@
         shop.value=pack.id;shop.textContent=option.textContent;
         $("shopSeason").appendChild(shop);
         const season=document.createElement("button");
-        season.textContent=pack.name+" · "+pack.active_count;
+        const covers=["legends/10","legends/1","wild/32","heroes/0","heroes/6","heroes/12","heroes/18","heroes/24","heroes/30"];
+        const cover=document.createElement("img");
+        cover.src="/art/"+(covers[pack.season-1]||"wild/32")+"?key="+encodeURIComponent(key);
+        cover.alt="";
+        const label=document.createElement("span");
+        label.textContent=pack.name+" · "+pack.active_count;
+        season.append(cover,label);
         season.addEventListener("click",()=>{
           packSelect.value=packSelect.value===pack.id?"":pack.id;
           requestCollection(0);
@@ -844,14 +916,12 @@
       const row = document.createElement("div");
       row.className = "collection-row rarity-" + String(card.rarity || "comun");
       const info = document.createElement("span");
-      info.textContent = card.name;
+      info.className="card-body";
+      info.textContent = displayName(card);
       const details = document.createElement("small");
-      details.textContent = (card.franchise || "Multiverso") + " · " + card.rarity +
-        " · " + (card.owned ? "x" + card.quantity : "Pendiente") +
-        (card.owned && card.variant !== "normal" ? " · " + card.variant : "") +
-        (card.owned && card.obtainedAt ? " · obtenida " +
-          new Date(card.obtainedAt).toLocaleDateString() : "") +
-        (card.favorite ? " · Favorita" : "");
+      details.textContent=(card.franchise||"Duelora")+" · "+(card.owned?"×"+card.quantity:"Pendiente")+
+        (card.owned && card.variant && card.variant!=="normal"?" · "+card.variant:"");
+      if(card.obtainedAt) info.title="Obtenida el "+new Date(card.obtainedAt).toLocaleDateString();
       const emblem=miniature(card);
       info.append(emblem,details);
       const power=document.createElement("div");
@@ -862,7 +932,7 @@
       const action = document.createElement("button");
       action.type = "button";
       if (card.owned) {
-        action.innerHTML=art.star; action.setAttribute("style",card.favorite?"":"filter:grayscale(1)");
+        action.className="fav"; action.innerHTML=art.star; action.setAttribute("style",card.favorite?"":"filter:grayscale(1)");
         action.title = card.favorite ? "Quitar de favoritos" : "Marcar favorita";
         action.setAttribute("aria-label", action.title + ": " + card.name);
         action.addEventListener("click", () => send({type: "favorite_card",
@@ -1198,28 +1268,22 @@
   function renderCard(card, target) {
     target.replaceChildren();
     target.className="card-face rarity-"+card.rarity;
-    if (card.art) {
-      const image = document.createElement("img");
-      image.src = card.art + "?key=" + encodeURIComponent(
-        new URLSearchParams(location.search).get("key") || "");
-      image.alt = "Marco original de carta";
-      target.appendChild(image);
-    } else {
-      const note = document.createElement("small");
-      note.className="sigil"; note.innerHTML=sigil(card);
-      target.appendChild(note);
-    }
-    const name = document.createElement("h3");
-    name.textContent = card.name;
-    const stats = document.createElement("div");
-    stats.className = "card-stats";
-    stats.textContent = (card.franchise || "Multiverso") + " · " + card.rarity +
-      " · Ataque " + card.attack + " · Defensa " + card.defense + " · Poder " + card.power;
+    target.appendChild(miniature(card));
+    const name=document.createElement("h3");
+    name.textContent=displayName(card);
+    const stats=document.createElement("div");
+    stats.className="card-stats";
+    stats.innerHTML="<b>"+art.battle+" "+Number(card.attack)+"</b><b>"+art.shield+" "+Number(card.defense)+"</b>";
+    const subtitle=document.createElement("span");
+    subtitle.textContent=(card.franchise||"Duelora")+" · "+(card.power==="ninguno"?"Sin poder":card.power);
+    stats.appendChild(subtitle);
+    stats.setAttribute("aria-label","Ataque "+card.attack+", defensa "+card.defense+", "+subtitle.textContent);
     const license = document.createElement("small");
     license.textContent = "Metadatos: " + (card.metadataLicense || "pendiente") +
       " · Imagen: " + (card.imageLicense || "no incluida");
     const disclaimer = document.createElement("small");
-    disclaimer.textContent = "Atributos y poderes son reglas de Duelora, no datos oficiales.";
+    disclaimer.textContent=(card.id||"")+(card.obtainedAt?" · Obtenida el "+new Date(card.obtainedAt).toLocaleDateString():"")+
+      (card.variant && card.variant!=="normal"?" · "+card.variant:"");
     target.append(name, stats, license, disclaimer);
     target.classList.remove("hidden");
   }

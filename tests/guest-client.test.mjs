@@ -333,3 +333,21 @@ test("shop season is independent from the gallery filter",()=>{
   e.get("openPack").dispatch("click");
   assert.equal(ws.sent.at(-1).pack,"duelora-original-fantasy");
 });
+
+test("illustrated filter requests portraits and displays host art in the expanded card",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Alba";e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);ws.open();
+  ws.receive({type:"welcome",id:"a"});
+  e.get("toGallery").dispatch("click");
+  e.get("collectionStatus").value="illustrated";
+  e.get("collectionStatus").dispatch("change");
+  assert.equal(ws.sent.at(-1).status,"illustrated");
+  ws.receive({type:"collection_page",total:450,offset:0,cards:[
+    {id:"DL001",name:"Iria Kest",portrait:true,art:"/art/heroes/0",rarity:"comun",attack:176,defense:67,owned:false}
+  ]});
+  e.get("collectionList").children[0].children[0].dispatch("click");
+  const card=e.get("fullCard");
+  assert.equal(card.children[0].children[0].src,"/art/heroes/0?key=ABC234");
+  assert.equal(card.children[1].textContent,"Iria Kest");
+});

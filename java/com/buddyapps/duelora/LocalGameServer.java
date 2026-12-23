@@ -445,6 +445,11 @@ final class LocalGameServer {
             if ("/".equals(path)) {
                 assetPath = "index.html";
                 contentType = "text/html; charset=utf-8";
+            } else if(path.matches("/art/(heroes|wild|legends)/(0|[1-9][0-9]?)")){
+                byte[] image=illustration(path.substring(5));
+                if(image==null) writeHttp(out,404,"Not Found","Unknown portrait.");
+                else writeHttpBytes(out,200,"OK","image/jpeg",image);
+                return;
             } else if ("/duel.png".equals(path)) {
                 assetPath = "duel.png";
                 contentType = "image/png";
@@ -868,6 +873,7 @@ final class LocalGameServer {
             boolean owned = item != null;
             if ("owned".equals(status) && !owned) continue;
             if ("missing".equals(status) && owned) continue;
+            if ("illustrated".equals(status) && !portraits.has(card.id)) continue;
             if (!pack.isEmpty() && !pack.equals(card.pack)) continue;
             if (!query.isEmpty() && !(card.name.toLowerCase(Locale.ROOT).contains(query)
                     || card.franchise.toLowerCase(Locale.ROOT).contains(query))) continue;
@@ -1093,7 +1099,44 @@ final class LocalGameServer {
         return eligible.get(random.nextInt(eligible.size()));
     }
 
+    private JSONObject portraits;
+    private final Map<String,byte[]> artCache=new HashMap<>();
+    private android.graphics.Bitmap sheet;
+    private String currentSheet="";
+
+    // Only the three bundled atlases and the configured cells are addressable.
+    private synchronized byte[] illustration(String key) throws IOException {
+        if(artCache.containsKey(key)) return artCache.get(key);
+        String[] parts=key.split("/");
+        String name=parts[0];
+        int size="legends".equals(name)?4:6;
+        int cell=Integer.parseInt(parts[1]);
+        if(cell>=size*size) return null;
+        if(!name.equals(currentSheet)){
+            try(InputStream input=assets.open("illustrations/"+name+".png")){
+                android.graphics.Bitmap decoded=android.graphics.BitmapFactory.decodeStream(input);
+                if(decoded==null) throw new IOException("Missing illustration");
+                if(sheet!=null) sheet.recycle();
+                sheet=decoded;
+                currentSheet=name;
+            }
+        }
+        int width=sheet.getWidth(),height=sheet.getHeight();
+        int x=cell%size,y=cell/size;
+        android.graphics.Bitmap portrait=android.graphics.Bitmap.createBitmap(sheet,
+            x*width/size+2,y*height/size+2,width/size-4,height/size-4);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        try{
+            if(!portrait.compress(android.graphics.Bitmap.CompressFormat.JPEG,93,out))
+                throw new IOException("Cannot encode illustration");
+        }finally{portrait.recycle();}
+        byte[] data=out.toByteArray();
+        artCache.put(key,data);
+        return data;
+    }
+
     private void loadCards() throws IOException, JSONException {
+        portraits=new JSONObject(new String(readAsset("illustrations/index.json",128*1024),StandardCharsets.UTF_8));
         byte[] catalogBytes = readAsset("cards/catalog/cards.json", 16 * 1024 * 1024);
         byte[] rarityBytes = readAsset("cards/catalog/rarities.json", 64 * 1024);
         byte[] packBytes = readAsset("cards/catalog/packs.json", 256 * 1024);
@@ -1132,7 +1175,9 @@ final class LocalGameServer {
                     && id.equals(art.substring("assets/".length(), art.length() - 4));
             boolean textOnlyPackCard = (id.matches("WQ[1-9][0-9]*")
                     || id.matches("ARK[0-9]{4}")) && art.isEmpty();
-            if ((!originalArt && !textOnlyPackCard)
+            boolean world=id.matches("DL[0-9]{3}") && art.matches("heroes/[0-9]{1,2}")
+                    && art.equals(portraits.optString(id,"")) && packId.matches("world-0[4-9]");
+            if ((!world && !originalArt && !textOnlyPackCard)
                     || !row.has("nombre") || !row.has("ataque") || !row.has("defensa")
                     || !row.has("poder") || cardsById.containsKey(id)
                     || !packNames.containsKey(packId)) {
@@ -1241,14 +1286,15 @@ final class LocalGameServer {
     }
 
     private JSONObject cardJson(CardGameRules.Card card) throws JSONException {
+        boolean illustrated=portraits.has(card.id);
+        String tile=portraits.optString(card.id,"wild/"+(30+Math.floorMod(card.id.hashCode(),6)));
         return new JSONObject().put("id", card.id).put("name", card.name)
                 .put("rarity", card.rarity).put("attack", card.attack)
                 .put("defense", card.defense).put("power", card.power)
-                .put("art", card.id.matches("C[0-9]{3}")
-                        ? "/cards/" + card.id + ".svg" : "")
+                .put("art","/art/"+tile).put("portrait",illustrated)
                 .put("pack", card.pack).put("franchise", card.franchise)
                 .put("sourceUrl", card.sourceUrl).put("metadataLicense", card.metadataLicense)
-                .put("imageLicense", card.imageLicense);
+                .put("imageLicense", illustrated?"Ilustración original de Duelora":"Paisaje simbólico de Duelora");
     }
 
     private void broadcastState(String notice) {
@@ -1534,7 +1580,7 @@ final class LocalGameServer {
         out.write(("HTTP/1.1 " + code + " " + status + "\r\n"
                 + "Content-Type: " + contentType + "\r\n"
                 + "X-Content-Type-Options: nosniff\r\n"
-                + "Cache-Control: no-store\r\n"
+                + ("image/jpeg".equals(contentType)?"Cache-Control: private, max-age=3600\r\n":"Cache-Control: no-store\r\n")
                 + "Content-Length: " + content.length + "\r\n"
                 + "Connection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         out.write(content);

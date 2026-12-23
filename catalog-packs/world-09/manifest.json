@@ -1,0 +1,13 @@
+{
+  "id": "world-09",
+  "name": "T9 · Viento Carmesí",
+  "category": "Anime",
+  "season": 9,
+  "enabled": true,
+  "offline": true,
+  "version": 1,
+  "count": 6,
+  "source": "Duelora",
+  "metadata_license": "MIT",
+  "image_license": "Arte original de Duelora"
+}

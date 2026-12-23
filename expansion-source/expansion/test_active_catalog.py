@@ -16,7 +16,7 @@ class ActiveCatalogTest(unittest.TestCase):
         for card in cards:
             by_source.setdefault(card["source"], []).append(card)
 
-        self.assertEqual(len(cards), 11_145)
+        self.assertEqual(len(cards), 11_181)
         self.assertEqual(len(source_ids), len(cards))
         self.assertEqual(len(by_source["wikidata"]), 10_352)
         self.assertEqual(len(by_source["ark-wiki.gg"]), 493)
@@ -24,14 +24,23 @@ class ActiveCatalogTest(unittest.TestCase):
                             for card in by_source["wikidata"]))
         self.assertTrue(all(card["metadata_license"] == "CC-BY-NC-SA-4.0"
                             for card in by_source["ark-wiki.gg"]))
-        self.assertTrue(all(not card.get("image") and not card.get("arte") for card in cards if card["source"]!="duelora-original"))
+        self.assertTrue(all(not card.get("image") and not card.get("arte") for card in cards if card["source"] in ("ark-wiki.gg","wikidata")))
         self.assertEqual(len(by_source["duelora-original"]),300)
-        self.assertEqual([pack["season"] for pack in packs],[1,2,3])
+        index=json.loads((ROOT/"assets/illustrations/index.json").read_text())
+        self.assertEqual({index[c["id"]] for c in by_source["duelora-worlds"]},{f"heroes/{i}" for i in range(36)})
+        for season in range(4,10):
+            group=[c for c in cards if c["pack"]==f"world-{season:02}"]
+            self.assertEqual(len({c["rareza"] for c in group}),6)
+        for value in index.values():
+            sheet,slot=value.split("/")
+            self.assertTrue((ROOT/"assets/illustrations"/(sheet+".png")).exists())
+            self.assertTrue(0<=int(slot)<(16 if sheet=="legends" else 36))
+        self.assertEqual([pack["season"] for pack in packs],list(range(1,10)))
         for card in by_source["duelora-original"]:
             self.assertTrue((CATALOG.parent/(card["id"]+".svg")).is_file())
         self.assertEqual(sum(pack["active_count"] for pack in packs), len(cards))
         self.assertEqual({pack["id"] for pack in packs},
-                         {"multiverso-wikidata", "ark-creatures","duelora-original-fantasy"})
+                         {"multiverso-wikidata", "ark-creatures","duelora-original-fantasy"} | {f"world-{i:02}" for i in range(4,10)})
 
 
 if __name__ == "__main__":
