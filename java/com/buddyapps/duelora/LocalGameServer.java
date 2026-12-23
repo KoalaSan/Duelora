@@ -403,6 +403,9 @@ final class LocalGameServer {
             if ("/".equals(path)) {
                 assetPath = "index.html";
                 contentType = "text/html; charset=utf-8";
+            } else if ("/island.png".equals(path)) {
+                assetPath = "island.png";
+                contentType = "image/png";
             } else if ("/rarities.json".equals(path)) {
                 assetPath = "cards/catalog/rarities.json";
                 contentType = "application/json; charset=utf-8";

@@ -33,3 +33,6 @@ Repository: https://github.com/KoalaSan/Duelora
 - No v0.3.0 APK is available yet: local Java tools fail at JVM startup because executable memory pages cannot be marked in this environment. CI has not yet built this expansion.
 - No physical-device or cross-network play tests have been run.
 - The supplied 300-card assets remain license-unverified and archived locally outside the installable catalog and APK assets. The 10,352 count is based on automated Wikidata class matches; those classifications have not been manually audited, and no licensed character images are included.
+
+## 0.3.1 · Isla de Duelora
+Mapa nativo con selección de los cuatro modos, sala y acceso a la colección. Invitados con fondo local protegido por la clave de sala. 4 pruebas Node superadas. La JVM del teléfono falla al iniciar, compilación delegada a Actions. Pendiente comprobar en dispositivos.

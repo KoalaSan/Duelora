@@ -52,7 +52,7 @@ class FakeWebSocket {
 }
 
 function createClient() {
-  const elements = new Map(["avatars", "board", "name", "joinButton", "joinError",
+  const elements = new Map(["island", "avatars", "board", "name", "joinButton", "joinError",
     "join", "room", "gameCard", "connection", "connectionDot", "roster", "scoreline",
     "round", "notice", "drawButton", "throwButton", "packSearch", "morePacks",
     "packSummary", "packList", "myCard", "revealedCards", "tttControls",

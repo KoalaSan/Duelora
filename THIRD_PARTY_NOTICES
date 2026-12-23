@@ -18,3 +18,5 @@ Research references (not included as dependencies):
 - ZXing: Apache-2.0, https://github.com/zxing/zxing
 
 The optional `ark-creatures` catalog pack contains creature-name and category metadata adapted from ARK Wiki contributors (https://ark.wiki.gg/), licensed CC BY-NC-SA 4.0 where lawfully licensable (https://creativecommons.org/licenses/by-nc-sa/4.0/). The pack is non-commercial; its attribution and source URLs are included with the pack. No ARK-owned artwork, wiki images, or supplied provisional emblems are redistributed. ARK game assets and creature designs remain the property of their respective owners. Duelora stats and card editions are original and unofficial.
+
+- assets/island.png — ilustración original generada para Duelora con OpenAI.
