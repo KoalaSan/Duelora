@@ -16,7 +16,7 @@ class ActiveCatalogTest(unittest.TestCase):
         for card in cards:
             by_source.setdefault(card["source"], []).append(card)
 
-        self.assertEqual(len(cards), 11_181)
+        self.assertEqual(len(cards), 11_217)
         self.assertEqual(len(source_ids), len(cards))
         self.assertEqual(len(by_source["wikidata"]), 10_352)
         self.assertEqual(len(by_source["ark-wiki.gg"]), 493)
@@ -27,9 +27,16 @@ class ActiveCatalogTest(unittest.TestCase):
         self.assertTrue(all(not card.get("image") and not card.get("arte") for card in cards if card["source"] in ("ark-wiki.gg","wikidata")))
         self.assertEqual(len(by_source["duelora-original"]),300)
         index=json.loads((ROOT/"assets/illustrations/index.json").read_text())
-        self.assertEqual({index[c["id"]] for c in by_source["duelora-worlds"]},{f"heroes/{i}" for i in range(36)})
+        self.assertEqual({index[c["id"]] for c in by_source["duelora-worlds"]},{f"{sheet}/{i}" for sheet in ("heroes","streets") for i in range(36)})
+        creatures={}
+        for c in by_source["ark-wiki.gg"]:
+            creatures.setdefault(c["nombre"],set()).add(index[c["id"]])
+        self.assertEqual(len(creatures),177)
+        self.assertTrue(all(len(v)==1 for v in creatures.values()))
+        self.assertEqual(len(set.union(*creatures.values())),177)
         for season in range(4,10):
             group=[c for c in cards if c["pack"]==f"world-{season:02}"]
+            self.assertEqual(len(group),24 if season in (5,6) else 6)
             self.assertEqual(len({c["rareza"] for c in group}),6)
         for value in index.values():
             sheet,slot=value.split("/")

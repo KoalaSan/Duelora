@@ -59,3 +59,6 @@ Temporadas activas T1 ARK (493), T2 Duelora Original (300, autorización del tit
 
 ## 0.8.0 · Cartas ilustradas
 11.181 cartas, nueve temporadas. T4–T9 son mundos originales de Duelora. Incluyen 36 personajes nuevos. No hay personajes nuevos de las franquicias solicitadas. Hay 450 fichas con retrato contando variantes (300 Duelora Original, 114 ARK y 36 nuevas). Las demás combinan un paisaje simbólico y un emblema. Las imágenes se sirven por celda y se reutilizan en la galería, la mano y el combate. Los SVG antiguos se conservan para compatibilidad. Verificación pendiente en teléfonos físicos.
+
+## 0.9.0 · Fauna y ciudades
+Las 493 cartas de ARK corresponden a 177 nombres con arte propio por nombre. Los retratos y las interpretaciones de fauna o mitología cubren 403 cartas. Otras 90 muestran arte simbólico específico (36 motivos). No son imágenes oficiales ni reconstrucciones científicas. Asfalto Eléctrico y Costa Ámbar suman 36 personajes originales nuevos, independientes de GTA. Los 11.181 registros anteriores se han conservado sin cambios. Total 11.217. Superadas 16 pruebas Python y 12 del cliente. Pendiente verificar la actualización en dispositivos reales.

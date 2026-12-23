@@ -344,7 +344,7 @@
 
     </div>
     <div id="album"><div id="seasonStrip" aria-label="Temporadas disponibles"></div>
-      <p class="help">Elige una temporada para filtrarla. Toca otra vez para ver todas. Los escudos sobre paisajes identifican las cartas sin retrato.</p>
+      <p class="help">Elige una temporada para filtrarla. Toca otra vez para ver todas. Las cartas con «Símbolo» muestran escenas u objetos. Los escudos sobre paisajes indican que no hay retrato.</p>
       <div class="collection-toolbar">
       <input id="collectionSearch" maxlength="64" placeholder="Buscar personaje o franquicia" autocomplete="off">
       <select id="collectionStatus" aria-label="Filtrar posesión">
@@ -352,6 +352,7 @@
         <option value="missing">Pendientes</option>
         <option value="all">Todas</option>
         <option value="illustrated">Solo con retrato</option>
+        <option value="symbolic">Arte simbólico de ARK</option>
       </select>
       <select id="collectionPack" aria-label="Filtrar temporada">
         <option value="">Todas las temporadas</option>
@@ -517,14 +518,14 @@
   function miniature(card){
     const picture=document.createElement("span");
     picture.className="sigil";
-    picture.setAttribute("data-rank",rankName(card));
+    picture.setAttribute("data-rank",rankName(card)+(card.symbolic?" · Símbolo":""));
     if(card.art){
       const image=document.createElement("img");
       image.src=card.art+"?key="+encodeURIComponent(new URLSearchParams(location.search).get("key")||"");
-      image.alt=card.portrait?displayName(card):"Paisaje simbólico";
+      image.alt=card.symbolic?"Arte simbólico de "+displayName(card):card.portrait?displayName(card):"Paisaje simbólico";
       image.loading="lazy";
       picture.appendChild(image);
-      if(!card.portrait){
+      if(!card.portrait && !card.symbolic){
         const seal=document.createElement("span");
         seal.className="seal";seal.innerHTML=sigil(card);picture.appendChild(seal);
       }else if(card.id?.startsWith("C")){

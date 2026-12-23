@@ -445,7 +445,7 @@ final class LocalGameServer {
             if ("/".equals(path)) {
                 assetPath = "index.html";
                 contentType = "text/html; charset=utf-8";
-            } else if(path.matches("/art/(heroes|wild|legends)/(0|[1-9][0-9]?)")){
+            } else if(path.matches("/art/(heroes|wild|legends|terra|ocean|myths|relics|streets)/(0|[1-9][0-9]?)")){
                 byte[] image=illustration(path.substring(5));
                 if(image==null) writeHttp(out,404,"Not Found","Unknown portrait.");
                 else writeHttpBytes(out,200,"OK","image/jpeg",image);
@@ -873,7 +873,8 @@ final class LocalGameServer {
             boolean owned = item != null;
             if ("owned".equals(status) && !owned) continue;
             if ("missing".equals(status) && owned) continue;
-            if ("illustrated".equals(status) && !portraits.has(card.id)) continue;
+            if ("illustrated".equals(status) && (!portraits.has(card.id) || symbolic(card.id))) continue;
+            if ("symbolic".equals(status) && !symbolic(card.id)) continue;
             if (!pack.isEmpty() && !pack.equals(card.pack)) continue;
             if (!query.isEmpty() && !(card.name.toLowerCase(Locale.ROOT).contains(query)
                     || card.franchise.toLowerCase(Locale.ROOT).contains(query))) continue;
@@ -1104,7 +1105,13 @@ final class LocalGameServer {
     private android.graphics.Bitmap sheet;
     private String currentSheet="";
 
-    // Only the three bundled atlases and the configured cells are addressable.
+    private boolean symbolic(String id){
+        String tile=portraits.optString(id,"");
+        return tile.startsWith("relics/") && Integer.parseInt(tile.substring(7))<30
+                || tile.startsWith("myths/") && Integer.parseInt(tile.substring(6))>=30;
+    }
+
+    // Only bundled atlases and valid cells are addressable.
     private synchronized byte[] illustration(String key) throws IOException {
         if(artCache.containsKey(key)) return artCache.get(key);
         String[] parts=key.split("/");
@@ -1123,8 +1130,13 @@ final class LocalGameServer {
         }
         int width=sheet.getWidth(),height=sheet.getHeight();
         int x=cell%size,y=cell/size;
+        int left=x*width/size, right=(x+1)*width/size;
+        if("myths".equals(name)){
+            int[] cuts={0,222,426,629,836,1045,1254};
+            left=cuts[x]; right=cuts[x+1];
+        }
         android.graphics.Bitmap portrait=android.graphics.Bitmap.createBitmap(sheet,
-            x*width/size+2,y*height/size+2,width/size-4,height/size-4);
+            left+4,y*height/size+4,right-left-8,height/size-8);
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         try{
             if(!portrait.compress(android.graphics.Bitmap.CompressFormat.JPEG,93,out))
@@ -1175,7 +1187,7 @@ final class LocalGameServer {
                     && id.equals(art.substring("assets/".length(), art.length() - 4));
             boolean textOnlyPackCard = (id.matches("WQ[1-9][0-9]*")
                     || id.matches("ARK[0-9]{4}")) && art.isEmpty();
-            boolean world=id.matches("DL[0-9]{3}") && art.matches("heroes/[0-9]{1,2}")
+            boolean world=id.matches("DL[0-9]{3}") && art.matches("(heroes|streets)/[0-9]{1,2}")
                     && art.equals(portraits.optString(id,"")) && packId.matches("world-0[4-9]");
             if ((!world && !originalArt && !textOnlyPackCard)
                     || !row.has("nombre") || !row.has("ataque") || !row.has("defensa")
@@ -1287,14 +1299,15 @@ final class LocalGameServer {
 
     private JSONObject cardJson(CardGameRules.Card card) throws JSONException {
         boolean illustrated=portraits.has(card.id);
+        boolean symbolicArt=symbolic(card.id);
         String tile=portraits.optString(card.id,"wild/"+(30+Math.floorMod(card.id.hashCode(),6)));
         return new JSONObject().put("id", card.id).put("name", card.name)
                 .put("rarity", card.rarity).put("attack", card.attack)
                 .put("defense", card.defense).put("power", card.power)
-                .put("art","/art/"+tile).put("portrait",illustrated)
+                .put("art","/art/"+tile).put("portrait",illustrated && !symbolicArt).put("symbolic",symbolicArt)
                 .put("pack", card.pack).put("franchise", card.franchise)
                 .put("sourceUrl", card.sourceUrl).put("metadataLicense", card.metadataLicense)
-                .put("imageLicense", illustrated?"Ilustración original de Duelora":"Paisaje simbólico de Duelora");
+                .put("imageLicense", symbolicArt?"Arte simbólico de Duelora":illustrated?"Ilustración original de Duelora":"Paisaje simbólico de Duelora");
     }
 
     private void broadcastState(String notice) {
