@@ -68,3 +68,6 @@ Se integran las novedades de 0.9.0. Las 36 ilustraciones originales de T10 tiene
 
 ## 0.11.0 · Mesa de combate
 Mano en dos filas en móviles verticales y una en horizontal con espacio suficiente. Se puede ampliar la mano, seleccionar desde la ficha sin enviar la jugada y consultar las cartas reveladas. El gesto de lanzamiento se conserva. Pasaron 13 pruebas del cliente y 16 de importación. Se midió en Chromium con una mano de prueba en 320×535, 360×640, 412×820 y 740×360. Pendiente comprobar WebView y Safari en dispositivos físicos.
+
+## 0.12.0 · Flujo de partida
+Registro visual de las últimas jugadas, vibración táctil al elegir y lanzar cartas y resumen de victoria o empate. Escape cierra la ficha ampliada y la mesa conserva las áreas táctiles de selección.

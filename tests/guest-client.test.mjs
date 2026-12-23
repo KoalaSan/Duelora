@@ -178,6 +178,7 @@ test("card duel sends draw and throw intents, and shows cards only at reveal", (
   });
   assert.equal(elements.get("revealedCards").classList.contains("hidden"), false);
   assert.equal(elements.get("revealedCards").children.length, 2);
+  assert.match(elements.get("battleLog").children[0].textContent,/Ganaste la ronda|La ronda fue para el rival|Empate/);
   assert.match(elements.get("revealedCards").children[0].children[5].textContent,
     /Puntuación del duelo: 500 · puntos: 100/);
   elements.get("revealedCards").children[1].children.at(-1).dispatch("click");
@@ -336,6 +337,7 @@ test("private hand allows a single swipe with match, round and slot, never clien
   const card=e.get("fan").children[3];
   card.dispatch("pointerdown",{clientY:320});
   card.dispatch("pointerup",{clientY:220});
+  assert.match(e.get("battleLog").children[0].textContent,/Lanzada: Carta 3/);
   e.get("throwButton").dispatch("click");
   assert.deepEqual(ws.sent.at(-1),{type:"throw",slot:3,match:8,round:2,seq:4});
   assert.equal(ws.sent.filter(m=>m.type==="throw").length,1);

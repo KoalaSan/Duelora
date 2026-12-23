@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+- Added an in-match battle log for selections, throws, and round results.
+- Added tactile feedback for card selection and throws on supported devices.
+- Added Escape handling for the expanded card viewer and preserved keyboard/button controls.
+- Updated release metadata and combat polishing for Android, Safari, and Chrome.
+
 ## 0.3.0
 - Added a persistent local collection, rewards, coin packs, crafting, deck building, deck battles, and profile backup/import.
 - Added the verified, text-only ARK creature pack and merged 493 cards into the offline host catalog.

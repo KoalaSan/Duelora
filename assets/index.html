@@ -53,6 +53,10 @@
     .cell.o { color: var(--pink); }
     .cell:disabled { opacity: 1; }
     .notice { min-height: 28px; text-align: center; font-weight: 700; color: var(--cyan); }
+    #battleLog{display:flex;flex-direction:column;gap:4px;list-style:none;margin:6px 0;padding:0;max-height:72px;overflow:auto}
+    #battleLog:empty{display:none}
+    #battleLog li{margin:0;padding:5px 8px;border:1px solid #4d6692;border-radius:8px;background:#101c31;color:#cfdefb;font-size:.76rem;line-height:1.25;text-align:left}
+    #battleLog li:first-child{color:#fff6c7;border-color:#b99b4d;background:#2a2741}
     .help { font-size: .84rem; }
     .error { color: #ff91b4; min-height: 22px; }
     .card-face { max-width: 360px; margin: 18px auto; padding: 18px; border: 1px solid #8257ff77; border-radius: 20px; background: linear-gradient(145deg, #29204b, #11111d 70%); text-align: center; }
@@ -334,6 +338,7 @@
     <p class="help" id="gameHelp">Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.</p>
     <p class="scoreline" id="scoreline"></p>
     <div class="notice" id="notice" aria-live="polite">Espera a que el anfitrión inicie la partida.</div>
+    <ol id="battleLog" aria-label="Últimas jugadas" aria-live="polite"></ol>
     <div id="lobby">
       <button id="equip">Elegir mazo</button>
       <button id="quick" class="card-action">Crear y equipar 10 cartas</button>
@@ -468,6 +473,24 @@
     encodeURIComponent(new URLSearchParams(location.search).get("key") || "") + ")");
   let avatar = 0, socket, playerId = "", state, sequence = 0, reconnectDelay = 700, intentionalClose = false;
   let privateCard = null, activeRound = 0, installedPacks = [], shownPackLimit = 30;
+  let battleEvents = [], lastBattleNotice = "";
+  function haptic(pattern){
+    try{
+      if(typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern);
+    }catch(_){}
+  }
+  function addBattleLog(text){
+    const clean=String(text||"").replace(/\s+/g," ").trim();
+    if(!clean || battleEvents[0]===clean) return;
+    battleEvents.unshift(clean);
+    battleEvents=battleEvents.slice(0,3);
+    $("battleLog").replaceChildren();
+    battleEvents.forEach((entry)=>{
+      const item=document.createElement("li");
+      item.textContent=entry;
+      $("battleLog").appendChild(item);
+    });
+  }
   let profile = null, deckRows = [], selectedDeckCards = [], editingDeckId = "";
   let collectionOffset = 0, collectionHasMore = false, collectionPage = [];
   const cardById = new Map();
@@ -670,6 +693,8 @@
     if(!game?.handMode || game.roundComplete || game.paused || sentSlot>=0 || !hand[i]) return;
     selectedSlot=i;
     privateCard=hand[i];
+    haptic(12);
+    addBattleLog("Elegida: "+displayName(privateCard)+" · "+privateCard.attack+" ataque / "+privateCard.defense+" defensa");
     Array.from($("fan").children).forEach((btn,n)=>btn.setAttribute("aria-pressed",String(n===i)));
     $("chosen").textContent=privateCard.name+" · Ataque "+privateCard.attack+" · Defensa "+privateCard.defense+" · "+privateCard.power;
     $("throwButton").disabled=!!game.paused;
@@ -723,6 +748,8 @@
   function launchCard(){
     const game=state?.game;
     if(!game || game.paused || game.roundComplete || !privateCard || $("throwButton").disabled) return;
+    haptic([18,35,28]);
+    addBattleLog("Lanzada: "+displayName(privateCard));
     $("zoomBattle").classList.add("hidden");
     if(game.handMode){
       if(selectedSlot<0 || sentSlot>=0) return;
@@ -1418,6 +1445,10 @@
         (self && self.symbol && type==="ttt" ? " · juegas con " + self.symbol : "") +
         (self && self.deckSelected ? " · mazo listo" : "");
     $("notice").textContent = state.notice || "Esperando al anfitrión.";
+    if($("notice").textContent && $("notice").textContent!==lastBattleNotice){
+      lastBattleNotice=$("notice").textContent;
+      addBattleLog(lastBattleNotice);
+    }
     if(game.over && game.type==="cards-crowns") $("notice").textContent=game.winner===playerId?"¡Has ganado las tres coronas!":state.notice;
     else if (game.over && game.winner === playerId) $("notice").textContent = "¡Has ganado! +100 puntos";
     else if (game.over && game.winner) $("notice").textContent = "Fin de ronda · el rival suma 100 puntos";
@@ -1453,6 +1484,9 @@
   function showReveal(message) {
     $("zoomBattle").classList.add("hidden");
     if(page==="battle") $("viewer").classList.add("hidden");
+    haptic(message.firstPoints!==message.secondPoints?[40,24,70]:[24,24,24]);
+    addBattleLog(message.draw?"Empate · 50 puntos para cada jugador":
+      (message.firstPoints>message.secondPoints?"Ganaste la ronda":"La ronda fue para el rival"));
     const host = $("revealedCards");
     host.replaceChildren();
     [message.first, message.second].forEach((card, index) => {
@@ -1481,6 +1515,11 @@
   function escapeText(text) {
     return String(text).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   }
+  window.addEventListener("keydown", event=>{
+    if(event.key==="Escape" && !$("viewer").classList.contains("hidden")){
+      $("viewer").classList.add("hidden");
+    }
+  });
   window.addEventListener("pagehide", () => { intentionalClose = true; if (socket) socket.close(); });
 })();
 </script>

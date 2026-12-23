@@ -10,6 +10,7 @@ Duelora is an offline-first local multiplayer game host for Android. The Android
 - Join with a player name and avatar; up to eight guests can be present.
 - Host starts a two-player round; the server validates game actions, pauses when a competitor disconnects, and stores scores for the room.
 - Card-duel draws, hidden throws, reveal, power resolution, and scoring are host-authoritative; both players share the host-selected pack and round limit.
+- The match screen shows a compact battle log, supports card selection and swipe/press throwing, and provides tactile feedback on supported Android and browser devices.
 - The host keeps the full catalog and SQLite-backed player collections. Browser guests request bounded pages rather than downloading the full catalog; browser profile persistence is local to that browser.
 - Player profiles include starter cards, match/daily rewards, coins, packs, duplicate materials, deck building, and custom-deck battles. Profile backup/import is available for transfers.
 - Hosts can install, export, update, and remove offline packs with the local package manager before building the app.
