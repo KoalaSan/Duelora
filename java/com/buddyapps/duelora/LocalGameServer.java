@@ -172,15 +172,21 @@ final class LocalGameServer {
                         notifyRoom("Ambos jugadores deben seleccionar un mazo de colección.");
                         return;
                     }
-                    JSONArray firstIds = collectionStore.deckCards(first.id, firstDeck);
-                    JSONArray secondIds = collectionStore.deckCards(second.id, secondDeck);
-                    if (!CollectionStore.isDeckSize(firstIds.length())
-                            || !CollectionStore.isDeckSize(secondIds.length())) {
-                        notifyRoom("Un mazo seleccionado ya no es válido.");
+                    try {
+                        JSONArray firstIds = collectionStore.deckCards(first.id, firstDeck);
+                        JSONArray secondIds = collectionStore.deckCards(second.id, secondDeck);
+                        if (!CollectionStore.isDeckSize(firstIds.length())
+                                || !CollectionStore.isDeckSize(secondIds.length())) {
+                            notifyRoom("Un mazo seleccionado ya no es válido.");
+                            return;
+                        }
+                        battleDecks.set(0, resolveDeck(firstIds));
+                        battleDecks.set(1, resolveDeck(secondIds));
+                    } catch (JSONException | IllegalArgumentException invalidDeck) {
+                        Log.e("DueloraServer", "Selected deck data is invalid", invalidDeck);
+                        notifyRoom("No se pudieron cargar los mazos; vuelve a elegirlos.");
                         return;
                     }
-                    battleDecks.set(0, resolveDeck(firstIds));
-                    battleDecks.set(1, resolveDeck(secondIds));
                 } else {
                     battleDecks.get(0).clear();
                     battleDecks.get(1).clear();
