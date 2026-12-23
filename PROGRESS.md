@@ -46,3 +46,8 @@ El APK multiverse de CI tiene un identificador de instalación separado para con
 Nueva instalación com.buddyapps.duelora.play para permitir actualizaciones con una firma de publicación estable. Las dos compilaciones anteriores se firmaron con claves temporales. Para conservar cartas y mazos, exportar el perfil antiguo e importarlo desde Sobres.
 El cliente compartido se ejecuta en una WebView dentro de Android. Individual enlaza solo a 127.0.0.1 y juega contra Nova. Activar modo servidor cambia a una sala Wi-Fi, reinicia la partida y conserva el perfil del anfitrión. Desactivar cierra la sala. Se puede entrar mediante enlace de IP privada desde Servidor o desde Safari y Chrome. Usar solo redes y anfitriones de confianza.
 Siete pruebas automatizadas del cliente. Pendiente comprobar entrenamientos, importación de perfiles y partidas en dispositivos físicos.
+
+## 0.6.0 · Galería y Tres coronas
+La galería incluye todas las cartas instaladas. Mis cartas y el editor muestran las propias. Hay búsqueda, filtros, salto de página y fichas ampliadas. Los nuevos iconos vectoriales y emblemas son originales. Los emblemas no representan retratos oficiales.
+Mazos, cartas al azar y Tres coronas se eligen en Inicio. En Tres coronas vence quien gane tres rondas, con empates sin corona. El anfitrión mantiene el tanteo. Las invitaciones incluyen la dirección privada y la clave de sala. Usar Compartir invitación en el anfitrión y Pegar invitación en el otro Android, o abrir el enlace en Safari. No se requiere Internet para jugar.
+Nueve pruebas de cliente superadas en Node. Aún falta probar Android contra Android y Safari en Wi-Fi doméstico y punto de acceso reales.

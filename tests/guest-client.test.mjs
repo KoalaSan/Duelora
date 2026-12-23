@@ -258,3 +258,45 @@ test("practice lobby offers training with Nova and explains the shuffled deck",(
   assert.match(e.get("gameHelp").textContent,/barajada/);
   assert.match(e.get("connection").textContent,/Individual/);
 });
+
+test("gallery pages include missing cards and switching back restores ownership filtering",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Luz";
+  e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);
+  ws.open();
+  ws.receive({type:"welcome",id:"a"});
+  e.get("toGallery").dispatch("click");
+  assert.equal(ws.sent.at(-1).status,"all");
+  ws.receive({type:"collection_page",total:10845,offset:0,hasMore:true,cards:[
+    {id:"ARK0001",name:"Allosaurus",rarity:"comun",attack:125,defense:88,owned:false}
+  ]});
+  assert.equal(e.get("collectionPageLabel").textContent,"1 / 362");
+  e.get("collectionList").children[0].children[0].dispatch("click");
+  assert.equal(e.get("fullCard").children[1].textContent,"Allosaurus");
+  e.get("jump").value="362";
+  e.get("jump").dispatch("change");
+  assert.equal(ws.sent.at(-1).offset,10830);
+  e.get("toAlbum").dispatch("click");
+  assert.equal(ws.sent.at(-1).status,"owned");
+  assert.equal(ws.sent.at(-1).offset,0);
+});
+
+test("three crowns starts without deck ownership and displays the authoritative tally",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Pau";
+  e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);
+  ws.open();
+  ws.receive({type:"welcome",id:"a",host:true});
+  const players=[{id:"a",online:true,symbol:"X"},{id:"b",online:true,symbol:"O"}];
+  ws.receive({type:"state",players,game:{started:false}});
+  e.get("randomMode").value="cards-crowns";
+  e.get("randomMode").dispatch("change");
+  assert.equal(e.get("startBattle").disabled,false);
+  e.get("startBattle").dispatch("click");
+  assert.equal(ws.sent.at(-1).mode,"cards-crowns");
+  ws.receive({type:"state",players,game:{type:"cards-crowns",started:true,round:7,crowns:[3,2],winner:"a",over:true}});
+  assert.equal(e.get("round").textContent,"Coronas · 3 – 2");
+  assert.match(e.get("notice").textContent,/ganado/);
+});

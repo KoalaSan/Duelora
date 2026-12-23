@@ -99,6 +99,8 @@ final class LocalGameServer {
     private String winnerId;
     private int round;
     private int roundsPerMatch = 5;
+    private int[] crowns=new int[2];
+    private boolean crownMode(){return "cards-crowns".equals(gameType);}
     private String activePack = "*";
     private int lastLuckFirst;
     private int lastLuckSecond;
@@ -141,7 +143,7 @@ final class LocalGameServer {
     void startGame(String requestedType, int requestedRounds, String requestedPack) {
         synchronized (roomLock) {
             if (!"ttt".equals(requestedType) && !"rps".equals(requestedType)
-                    && !"cards".equals(requestedType) && !"cards-deck".equals(requestedType)) {
+                    && !"cards-crowns".equals(requestedType) && !"cards".equals(requestedType) && !"cards-deck".equals(requestedType)) {
                 notifyRoom("Ese juego no está disponible.");
                 return;
             }
@@ -174,7 +176,7 @@ final class LocalGameServer {
             }
             boolean nextCardRound = !("ttt".equals(requestedType)) && gameStarted
                     && requestedType.equals(gameType) && !gameOver && roundComplete
-                    && round < roundsPerMatch && requestedPack.equals(activePack);
+                    && (crownMode() || round < roundsPerMatch) && requestedPack.equals(activePack);
             if (nextCardRound) {
                 round++;
             } else {
@@ -208,13 +210,14 @@ final class LocalGameServer {
                 }
                 gamePlayers = new String[]{first.id, second.id};
                 matchNumber++;
+                crowns=new int[2];
                 gameType = requestedType;
                 activePack = requestedPack;
                 roundsPerMatch = requestedRounds == 10 || requestedRounds == 20
                         ? requestedRounds : 5;
                 round = 1;
             }
-            if (("cards".equals(requestedType) || "cards-deck".equals(requestedType))
+            if (isCardGame()
                     && cardsForPack(activePack).isEmpty()) {
                 notifyRoom("El paquete seleccionado no contiene cartas utilizables.");
                 return;
@@ -514,7 +517,7 @@ final class LocalGameServer {
                             client.send(error("Equipa primero tu mazo."));return;
                         }
                         startGame(mode,message.optInt("rounds",5),
-                            "cards".equals(mode)?message.optString("pack","*"):"*");
+                            ("cards".equals(mode)||"cards-crowns".equals(mode))?message.optString("pack","*"):"*");
                     }
                 } else if ("move".equals(type)) {
                     move(client, message.optInt("cell", -1));
@@ -735,9 +738,14 @@ final class LocalGameServer {
                 ? gamePlayers[1] : null);
         roundComplete = true;
         gameOver = round >= roundsPerMatch;
+        if(crownMode()){
+            gameOver=CardGameRules.recordCrown(crowns,lastCardResult);
+            if(gameOver) winnerId=gamePlayers[crowns[0]>=3?0:1];
+        }
         String resultText = lastCardResult.draw ? "Empate: +50 puntos para cada jugador."
                 : playerName(lastCardResult.firstPoints > 0 ? gamePlayers[0] : gamePlayers[1])
                     + " gana la ronda.";
+        if(crownMode() && gameOver) resultText=playerName(winnerId)+" gana las tres coronas.";
         broadcastState(resultText);
         broadcastReveal();
     }
@@ -770,7 +778,7 @@ final class LocalGameServer {
     }
 
     private boolean isCardGame() {
-        return "cards".equals(gameType) || "cards-deck".equals(gameType);
+        return crownMode() || "cards".equals(gameType) || "cards-deck".equals(gameType);
     }
 
     private List<CardGameRules.Card> resolveDeck(JSONArray cardIds) throws JSONException {
@@ -828,7 +836,7 @@ final class LocalGameServer {
             if (matched++ < offset) continue;
             if (rows.length() >= limit) {
                 hasMore = true;
-                break;
+                continue;
             }
             JSONObject row = cardJson(card);
             row.put("owned", owned);
@@ -840,7 +848,7 @@ final class LocalGameServer {
         }
         client.send(new JSONObject().put("type", "collection_page")
                 .put("requestId", request.optString("requestId", ""))
-                .put("offset", offset).put("hasMore", hasMore).put("cards", rows)
+                .put("total",matched).put("offset", offset).put("hasMore", hasMore).put("cards", rows)
                 .put("profile", collectionStore.profile(client.id, cardsById.size())));
     }
 
@@ -1252,7 +1260,8 @@ final class LocalGameServer {
             game.put("turn", turnId == null ? JSONObject.NULL : turnId);
             game.put("winner", winnerId == null ? JSONObject.NULL : winnerId);
             game.put("round", round);
-            game.put("rounds", roundsPerMatch);
+            game.put("rounds", crownMode()?0:roundsPerMatch);
+            if(crownMode()) game.put("crowns",new JSONArray(crowns));
             game.put("roundComplete", roundComplete);
             game.put("drawn", new JSONArray(hasDrawn));
             game.put("thrown", new JSONArray(hasThrown));

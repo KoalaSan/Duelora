@@ -73,4 +73,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app.apk Duelora-Play.apk
-          gh release create "$GITHUB_REF_NAME" Duelora-Play.apk duelora-project.zip --title "Duelora Play ${GITHUB_REF_NAME#duelora-v}" --notes "Juego dentro de Android, entrenamiento individual, servidor Wi-Fi opcional e icono nuevo. Instalación independiente. Importa tu perfil desde Sobres."
+          gh release create "$GITHUB_REF_NAME" Duelora-Play.apk duelora-project.zip --title "Duelora Play ${GITHUB_REF_NAME#duelora-v}" --notes "Galería completa y Mis cartas, iconos nuevos, tres modos de cartas e invitaciones por red local. Actualización de Duelora Play."

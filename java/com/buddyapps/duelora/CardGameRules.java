@@ -1,6 +1,11 @@
 package com.buddyapps.duelora;
 
 final class CardGameRules {
+    static boolean recordCrown(int[] crowns, Result result) {
+        if (!result.draw) crowns[result.firstPoints > result.secondPoints ? 0 : 1]++;
+        return crowns[0] >= 3 || crowns[1] >= 3;
+    }
+
     static final class Card {
         final String id;
         final String name;

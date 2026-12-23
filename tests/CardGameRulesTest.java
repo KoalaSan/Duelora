@@ -24,6 +24,19 @@ public final class CardGameRulesTest {
         equal(200, doubleCancelled.secondScore, "shield has no attack bonus");
         equal(50, doubleCancelled.firstPoints, "cancelled powers draw");
 
+        int[] crowns = {0, 0};
+        for(int i=0;i<6;i++) {
+            if(CardGameRules.recordCrown(crowns,doubleCancelled))
+                throw new AssertionError("Draws cannot finish a crown match");
+        }
+        equal(0,crowns[0]+crowns[1],"Draws grant no crowns");
+        for(int i=1;i<=3;i++) {
+            if(CardGameRules.recordCrown(crowns,normal)!=(i==3))
+                throw new AssertionError("The third victory must finish the match");
+        }
+        equal(3,crowns[0],"Crown winner");
+        equal(0,crowns[1],"Crown loser");
+
         CardGameRules.Result steal = CardGameRules.resolve(
                 card("steal", 200, 0, "robo"), card("plain", 250, 0, "ninguno"), 0, 0);
         equal(350, steal.firstScore, "steal bonus");
