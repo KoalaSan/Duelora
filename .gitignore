@@ -1,5 +1,6 @@
 /build/
 /expansion-source/unverified-supplied-pack/
+/expansion-source/expansion/__pycache__/
 /.gradle/
 *.iml
 .DS_Store
