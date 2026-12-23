@@ -1,0 +1,14 @@
+Duelora v0.1.0 currently contains no vendored third-party source code, JavaScript packages, fonts, images, or sounds.
+
+The Android app is built against the Android SDK/framework supplied by the build environment. Android is not bundled as a third-party library in this repository.
+
+Research references (not included as dependencies):
+- Phaser: MIT, https://github.com/phaserjs/phaser
+- PixiJS: MIT, https://github.com/pixijs/pixijs
+- Ktor: Apache-2.0, https://github.com/ktorio/ktor
+- NanoHTTPD: BSD-3-Clause, https://github.com/NanoHttpd/nanohttpd
+- Java-WebSocket: MIT, https://github.com/TooTallNate/Java-WebSocket
+- Compose Multiplatform: Apache-2.0, https://github.com/JetBrains/compose-multiplatform
+- Now in Android: Apache-2.0, https://github.com/android/nowinandroid
+- boardgame.io: MIT, https://github.com/boardgameio/boardgame.io
+- ZXing: Apache-2.0, https://github.com/zxing/zxing

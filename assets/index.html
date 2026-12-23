@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10101a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Duelora · Sala local</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10101a;
+      --panel: #1d1d2d;
+      --purple: #8257ff;
+      --cyan: #22d3ee;
+      --pink: #ff4d8d;
+      --text: #f5f5ff;
+      --muted: #aaaabe;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 85% 0, #29204b 0, var(--bg) 42rem); color: var(--text); }
+    main { width: min(100% - 28px, 680px); margin: 0 auto; padding: 26px 0 42px; }
+    .brand { color: var(--cyan); font-size: .82rem; font-weight: 850; letter-spacing: .19em; }
+    h1 { font-size: clamp(2rem, 8vw, 3.25rem); letter-spacing: -.05em; line-height: 1.05; margin: 14px 0 8px; }
+    h2 { font-size: 1.25rem; margin: 0; }
+    p { color: var(--muted); line-height: 1.5; }
+    .card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid #ffffff12; border-radius: 24px; padding: 20px; margin-top: 16px; box-shadow: 0 14px 40px #0002; }
+    .hidden { display: none !important; }
+    label { display: block; color: var(--muted); font-size: .9rem; margin: 14px 0 7px; }
+    input { width: 100%; padding: 14px 15px; border: 1px solid #ffffff25; border-radius: 14px; color: var(--text); background: #10101a; font: inherit; outline: none; }
+    input:focus { border-color: var(--cyan); }
+    button { border: 0; border-radius: 14px; min-height: 48px; padding: 12px 16px; color: var(--text); background: var(--purple); font: inherit; font-weight: 750; cursor: pointer; touch-action: manipulation; }
+    button:disabled { opacity: .46; cursor: default; }
+    .join-button { width: 100%; margin-top: 17px; }
+    .avatars { display: flex; gap: 8px; flex-wrap: wrap; }
+    .avatar { min-width: 46px; min-height: 44px; padding: 7px; border: 1px solid #ffffff20; background: #10101a; font-size: 1.35rem; }
+    .avatar.selected { outline: 2px solid var(--cyan); background: #17404a; }
+    .status { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: .92rem; }
+    .dot { width: 9px; height: 9px; border-radius: 100%; background: #818196; }
+    .dot.live { background: #49e5a0; box-shadow: 0 0 12px #49e5a0aa; }
+    .roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; margin-top: 15px; }
+    .person { display: flex; align-items: center; gap: 10px; padding: 11px; background: #11111d; border-radius: 14px; min-width: 0; }
+    .person .face { font-size: 1.5rem; }
+    .person .name { font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .person small { display: block; color: var(--muted); }
+    .game-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    .pill { border-radius: 999px; padding: 7px 11px; background: #8257ff25; color: #cbbcff; font-size: .78rem; font-weight: 750; }
+    .scoreline { margin: 14px 0; color: var(--muted); }
+    .scoreline strong { color: var(--text); }
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: min(100%, 380px); margin: 18px auto 10px; }
+    .cell { aspect-ratio: 1; background: #11111d; border: 1px solid #ffffff16; border-radius: 18px; font-size: clamp(2.4rem, 14vw, 4.7rem); color: var(--cyan); line-height: 1; padding: 0; }
+    .cell.o { color: var(--pink); }
+    .cell:disabled { opacity: 1; }
+    .notice { min-height: 28px; text-align: center; font-weight: 700; color: var(--cyan); }
+    .help { font-size: .84rem; }
+    .error { color: #ff91b4; min-height: 22px; }
+    @media (min-width: 600px) { main { padding-top: 40px; } .card { padding: 24px; } }
+    @media (prefers-reduced-motion: no-preference) { .card { animation: rise .35s ease-out both; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">D U E L O R A</div>
+  <h1>Tu próxima<br>victoria empieza aquí.</h1>
+  <p>Entra en la sala local. No hace falta Internet ni instalar nada.</p>
+  <section class="card" id="join">
+    <h2>Únete a la sala</h2>
+    <label for="name">Tu nombre</label>
+    <input id="name" maxlength="18" autocomplete="nickname" placeholder="¿Cómo te llamas?">
+    <label>Elige tu avatar</label>
+    <div class="avatars" id="avatars" aria-label="Avatares"></div>
+    <button class="join-button" id="joinButton">Entrar en la sala</button>
+    <div class="error" id="joinError" role="status"></div>
+  </section>
+  <section class="card hidden" id="room">
+    <div class="status"><span class="dot" id="connectionDot"></span><span id="connection">Conectando…</span></div>
+    <div class="roster" id="roster" aria-live="polite"></div>
+  </section>
+  <section class="card hidden" id="gameCard">
+    <div class="game-top"><h2>Tres en raya</h2><span class="pill" id="round">Ronda 0</span></div>
+    <p class="help">Gana alineando tres símbolos. Solo el servidor valida y guarda los movimientos.</p>
+    <p class="scoreline" id="scoreline"></p>
+    <div class="notice" id="notice" aria-live="polite">Espera a que el anfitrión inicie la partida.</div>
+    <div class="board" id="board" role="grid" aria-label="Tablero de tres en raya"></div>
+    <p class="help">Si pierdes la conexión, vuelve a cargar este enlace: tu jugador y el marcador se recuperan en este dispositivo.</p>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const faces = ["🦊", "🐼", "🐸", "🐯", "🐙", "🦄", "🐧", "🐨"];
+  const $ = id => document.getElementById(id);
+  let avatar = 0, socket, playerId = "", state, sequence = 0, reconnectDelay = 700, intentionalClose = false;
+  const avatarBox = $("avatars");
+  faces.forEach((face, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "avatar" + (index === avatar ? " selected" : "");
+    button.textContent = face;
+    button.setAttribute("aria-label", "Avatar " + (index + 1));
+    button.addEventListener("click", () => {
+      avatar = index;
+      document.querySelectorAll(".avatar").forEach((el, i) => el.classList.toggle("selected", i === avatar));
+    });
+    avatarBox.appendChild(button);
+  });
+  for (let i = 0; i < 9; i++) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cell";
+    button.setAttribute("role", "gridcell");
+    button.setAttribute("aria-label", "Casilla " + (i + 1));
+    button.addEventListener("click", () => send({type: "move", cell: i}));
+    $("board").appendChild(button);
+  }
+  $("joinButton").addEventListener("click", enterRoom);
+  $("name").addEventListener("keydown", event => { if (event.key === "Enter") enterRoom(); });
+  function enterRoom() {
+    const name = $("name").value.trim();
+    if (!name) { $("joinError").textContent = "Escribe un nombre para continuar."; $("name").focus(); return; }
+    if (name.length > 18) { $("joinError").textContent = "El nombre admite hasta 18 caracteres."; return; }
+    try { localStorage.setItem("duelora_name", name); localStorage.setItem("duelora_avatar", String(avatar)); } catch (_) {}
+    $("join").classList.add("hidden");
+    $("room").classList.remove("hidden");
+    $("gameCard").classList.remove("hidden");
+    intentionalClose = false;
+    connect(name);
+  }
+  try {
+    $("name").value = localStorage.getItem("duelora_name") || "";
+    avatar = Math.max(0, Math.min(7, Number(localStorage.getItem("duelora_avatar")) || 0));
+    document.querySelectorAll(".avatar").forEach((el, i) => el.classList.toggle("selected", i === avatar));
+    playerId = localStorage.getItem("duelora_player") || "";
+  } catch (_) {}
+  function connect(name) {
+    const key = new URLSearchParams(location.search).get("key") || "";
+    const url = "ws://" + location.host + "/ws?key=" + encodeURIComponent(key);
+    try { socket = new WebSocket(url); } catch (_) { reconnect(name); return; }
+    socket.addEventListener("open", () => {
+      reconnectDelay = 700;
+      $("connection").textContent = "Conectado · uniéndose a la sala";
+      send({type: "join", name, avatar, id: playerId});
+    });
+    socket.addEventListener("message", event => {
+      let message;
+      try { message = JSON.parse(event.data); } catch (_) { return; }
+      if (message.type === "welcome") {
+        playerId = message.id;
+        try { localStorage.setItem("duelora_player", playerId); } catch (_) {}
+      } else if (message.type === "state") {
+        state = message;
+        render();
+      } else if (message.type === "error") {
+        $("joinError").textContent = message.message || "No se pudo entrar.";
+        $("connection").textContent = "No se pudo unir";
+      } else if (message.type === "pong") {
+        const ms = Math.max(0, Date.now() - message.clientTime);
+        $("connection").textContent = "Conectado · " + ms + " ms";
+      }
+    });
+    socket.addEventListener("close", () => { if (!intentionalClose) reconnect(name); });
+    socket.addEventListener("error", () => { $("connection").textContent = "Conexión interrumpida"; });
+  }
+  function reconnect(name) {
+    $("connectionDot").classList.remove("live");
+    $("connection").textContent = "Sin conexión · intentando reconectar…";
+    window.setTimeout(() => {
+      if (!intentionalClose) {
+        reconnectDelay = Math.min(7000, reconnectDelay * 1.7);
+        connect(name);
+      }
+    }, reconnectDelay);
+  }
+  function send(message) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    message.seq = ++sequence;
+    if (message.type === "ping") message.clientTime = Date.now();
+    socket.send(JSON.stringify(message));
+  }
+  window.setInterval(() => send({type: "ping"}), 3000);
+  function render() {
+    if (!state) return;
+    $("connectionDot").classList.add("live");
+    const players = state.players || [];
+    const game = state.game || {};
+    $("roster").replaceChildren();
+    players.forEach(player => {
+      const card = document.createElement("div");
+      card.className = "person";
+      const face = document.createElement("span");
+      face.className = "face";
+      face.textContent = faces[player.avatar] || faces[0];
+      const details = document.createElement("span");
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = player.name + (player.id === playerId ? " (tú)" : "");
+      const score = document.createElement("small");
+      score.textContent = player.score + " puntos · " + (player.online ? "en línea" : "desconectado");
+      details.append(name, score);
+      card.append(face, details);
+      $("roster").appendChild(card);
+    });
+    const competitors = players.filter(player => player.symbol);
+    $("scoreline").innerHTML = competitors.length === 2
+      ? "<strong>" + escapeText(competitors[0].name) + " (X): " + competitors[0].score +
+        "</strong> &nbsp;·&nbsp; <strong>" + escapeText(competitors[1].name) + " (O): " +
+        competitors[1].score + "</strong>"
+      : players.length + " en la sala · se necesitan dos para jugar";
+    $("round").textContent = "Ronda " + (game.round || 0);
+    const cells = $("board").querySelectorAll(".cell");
+    (game.board || Array(9).fill(0)).forEach((value, i) => {
+      cells[i].textContent = value === 1 ? "X" : value === 2 ? "O" : "";
+      cells[i].classList.toggle("o", value === 2);
+      const selfTurn = game.turn === playerId;
+      cells[i].disabled = !game.started || game.over || game.paused || !selfTurn || value !== 0;
+    });
+    const self = players.find(player => player.id === playerId);
+    $("connection").textContent = game.paused ? "Partida pausada · esperando reconexión"
+      : "En sala · " + players.filter(player => player.online).length + " conectados" +
+        (self && self.symbol ? " · juegas con " + self.symbol : "");
+    $("notice").textContent = state.notice || "Esperando al anfitrión.";
+    if (game.over && game.winner === playerId) $("notice").textContent = "¡Has ganado! +100 puntos";
+    else if (game.over && game.winner) $("notice").textContent = "Fin de ronda · el rival suma 100 puntos";
+  }
+  function escapeText(text) {
+    return String(text).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  }
+  window.addEventListener("pagehide", () => { intentionalClose = true; if (socket) socket.close(); });
+})();
+</script>
+</body>
+</html>
