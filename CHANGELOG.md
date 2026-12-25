@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.12.0
+- Redesigned the in-match hand as a larger poker-style fan of five cards with flat, non-glazed art.
+- Added visible ATK/DEF text on hand cards and larger opponent card backs that stay hidden until both players play.
+- Kept tap-to-select for individual cards from the hand/deck, swipe-up launch animations, and launch of any selected mazo card.
 - Added an in-match battle log for selections, throws, and round results.
 - Added tactile feedback for card selection and throws on supported devices.
 - Added Escape handling for the expanded card viewer and preserved keyboard/button controls.

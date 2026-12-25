@@ -59,7 +59,7 @@
     #battleLog li:first-child{color:#fff6c7;border-color:#b99b4d;background:#2a2741}
     .help { font-size: .84rem; }
     .error { color: #ff91b4; min-height: 22px; }
-    .card-face { max-width: 360px; margin: 18px auto; padding: 18px; border: 1px solid #8257ff77; border-radius: 20px; background: linear-gradient(145deg, #29204b, #11111d 70%); text-align: center; }
+    .card-face { max-width: 360px; margin: 18px auto; padding: 18px; border: 1px solid #4d6692; border-radius: 20px; background: #101828; text-align: center; }
     .card-face img { width: min(100%, 230px); max-height: 180px; object-fit: contain; }
     .card-face h3 { margin: 10px 0 5px; font-size: 1.35rem; }
     .card-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
@@ -146,19 +146,19 @@
     @media(prefers-reduced-motion:no-preference){.card-face{animation:deal .35s ease-out} @keyframes deal{from{transform:perspective(600px) rotateY(80deg) scale(.8)}}}
     #tabletop{padding:10px 8px 14px;border:2px solid #cba967;border-radius:26px;background:radial-gradient(ellipse 120% 80% at 50% 35%,#1a7a72 0%,#0d4a5e 38%,#082439 100%);box-shadow:inset 0 0 0 5px #071a3180,inset 0 0 60px #0004;overflow:hidden;text-align:center;position:relative}
     #tabletop:before{content:"";position:absolute;inset:10px;border:1px solid #ffffff18;border-radius:18px;pointer-events:none}
-    #backs{display:flex;justify-content:center;gap:6px;margin:6px auto 2px;min-height:52px;align-items:flex-end}
-    #backs i{width:34px;height:48px;background:repeating-linear-gradient(135deg,#5a3fb8 0 4px,#3a287a 4px 8px);border:2px solid #e6bc6c;border-radius:7px;box-shadow:0 4px 6px #0006;transition:transform .25s}
+    #backs{display:flex;justify-content:center;gap:8px;margin:6px auto 2px;min-height:64px;align-items:flex-end}
+    #backs i{width:clamp(56px,14vw,88px);height:clamp(76px,19vw,124px);background:repeating-linear-gradient(135deg,#1b2150 0 6px,#141a36 6px 12px);border:2px solid #8a6d3b;border-radius:10px;box-shadow:0 4px 8px #0006;transition:transform .25s}
     #backs.played i:last-child{transform:translateY(18px) rotate(12deg) scale(1.05);border-color:#69f7ff;box-shadow:0 0 12px #69f7ff66}
     #chosen{min-height:72px;display:grid;align-content:center;font-size:clamp(.82rem,2.8vw,.98rem);color:#ffe7a4;padding:10px 8px;font-weight:750;text-shadow:0 1px 4px #000a}
-    #fan{display:flex;justify-content:center;align-items:flex-end;min-height:clamp(210px,48vw,320px);margin:6px auto 8px;padding:0 2px;gap:0;perspective:900px}
-    #fan .playing{width:clamp(92px,22vw,150px);flex:none;padding:4px;min-width:0;height:clamp(170px,40vw,250px);background:linear-gradient(160deg,#4a3fa8,#121b42 70%);border:2px solid #75c9ff;border-radius:12px;transform:translateY(calc(var(--drop) * 0.35)) rotate(calc(var(--tilt) * 0.55));transform-origin:bottom center;box-shadow:0 8px 16px #0008;touch-action:pan-x;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;font-size:clamp(.72rem,2.5vw,.95rem);cursor:pointer}
-    #fan .playing+.playing{margin-left:-10px}
-    #fan .rarity-legendaria,#fan .rarity-mitica{border-color:#ffca44;background:linear-gradient(160deg,#8b4236,#301834)}
+    #fan{display:flex;justify-content:center;align-items:flex-end;min-height:clamp(240px,52vw,360px);margin:6px auto 8px;padding:0 2px;gap:0;perspective:900px}
+    #fan .playing{width:clamp(118px,26vw,196px);padding:4px;min-width:0;height:clamp(224px,52vw,340px);background:#121a36;border:2px solid #4d6692;border-radius:12px;transform:translateY(calc(var(--drop) * 0.35)) rotate(calc(var(--tilt) * 0.55));transform-origin:bottom center;box-shadow:0 8px 16px #0008;touch-action:pan-x;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;font-size:clamp(.72rem,2.5vw,.95rem);cursor:pointer}
+    #fan .playing+.playing{margin-left:-14px}
+    #fan .rarity-legendaria,#fan .rarity-mitica{border-color:#ffca44}
     #fan .rarity-epica{border-color:#fe8dff}
     #fan .rarity-rara{border-color:#62caff}
     #fan .playing[aria-pressed=true]{transform:translateY(-22px) scale(1.06) rotate(0deg);border-color:#fff68b;box-shadow:0 0 0 2px #fff68b,0 12px 28px #000a,0 0 22px #ffe24366;z-index:5}
     .playing>span:not(.sigil){overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:center;padding:2px 2px 0;line-height:1.2;font-weight:700}
-    .playing strong{font-size:clamp(.72rem,2.6vw,.92rem);color:#ffe997;white-space:nowrap;text-align:center;display:block;margin-top:auto;padding:4px 0 2px}
+    .playing strong{font-size:clamp(.85rem,3vw,1.15rem);color:#ffe997;white-space:nowrap;text-align:center;display:block;margin-top:auto;padding:3px 0 2px}
     .playing .sigil{margin:0;flex:1 1 auto;min-height:0}
     .playing .sigil svg,.playing .sigil img{width:100%;height:100%;object-fit:cover}
     .collection-row .sigil img{width:min(100%,108px)}
@@ -190,7 +190,7 @@
     .rarity-legendaria{--metal:#ffd671;--ink:#693416}
     .rarity-mitica{--metal:#ff789b;--ink:#741c48}
     #collectionList{grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr));gap:13px 10px}
-    #collectionList .collection-row,.card-face,#viewer .card-face,#revealedCards .card-face,#fan .playing{
+    #collectionList .collection-row,.card-face,#viewer .card-face,#revealedCards .card-face{
       padding:4px;gap:0;position:relative;isolation:isolate;border:2px solid transparent;
       background:linear-gradient(155deg,var(--ink),#090f23 84%) padding-box,
         linear-gradient(125deg,#fff8d5,var(--metal) 22%,var(--ink) 38%,var(--metal) 61%,white 69%,var(--metal) 76%,var(--ink)) border-box;
@@ -259,15 +259,15 @@
     .combat #tabs svg{width:20px;height:20px;margin-bottom:1px}
     .combat #tabletop{padding:6px 4px 8px;border-radius:18px;min-height:52vh}
     .combat #backs{margin:2px 0 0;min-height:44px}
-    .combat #backs i{width:30px;height:42px}
+    .combat #backs i{width:clamp(56px,14vw,88px);height:clamp(76px,19vw,124px)}
     .combat #backs.played i:last-child{transform:translateY(16px) rotate(12deg)}
     .combat #chosen{min-height:2.8em;padding:6px 4px;text-align:center;font-size:clamp(.82rem,2.8vw,1rem);line-height:1.2}
     .combat #fan{min-height:0;align-items:flex-end;flex-wrap:nowrap;gap:0;margin:4px auto 2px;padding:4px 2px 0;justify-content:center}
-    .combat #fan .playing{width:clamp(88px,19.5vw,170px);height:clamp(180px,44vw,290px);margin:0;transform:translateY(calc(var(--drop) * 0.25)) rotate(calc(var(--tilt) * 0.45));padding:4px;border-radius:12px;font-size:clamp(.74rem,2.6vw,1rem);line-height:1.15;box-shadow:0 10px 18px #0009}
+    .combat #fan .playing{width:clamp(118px,26vw,196px);height:clamp(224px,52vw,340px);margin:0;transform:translateY(calc(var(--drop) * 0.3)) rotate(calc(var(--tilt) * 0.5));padding:4px;border-radius:12px;font-size:clamp(.74rem,2.6vw,1rem);line-height:1.15;box-shadow:0 10px 18px #0009}
     .combat #fan .playing+.playing{margin-left:-14px}
     .combat #fan .playing[aria-pressed=true]{transform:translateY(-26px) scale(1.07) rotate(0deg);outline:2px solid #fff3a7;box-shadow:0 0 0 2px #fff3a7,0 16px 30px #000b,0 0 24px #ffd53266;z-index:6}
     .combat #fan .playing>span:not(.sigil){-webkit-line-clamp:2;font-size:clamp(.7rem,2.4vw,.95rem)}
-    .combat #fan .playing strong{font-size:clamp(.82rem,3vw,1.08rem);margin-bottom:2px}
+    .combat #fan .playing strong{font-size:clamp(.95rem,3.2vw,1.2rem);margin-bottom:2px}
     .combat #cardsControls .game-actions{margin-top:8px;gap:10px}
     .combat #cardsControls .game-actions button{min-height:52px;font-size:1rem}
     .combat #revealedCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:820px;margin:10px auto}
@@ -280,11 +280,11 @@
     #viewer .card-face{margin:10px auto}
     #chooseFace{display:block;width:min(100%,360px);margin:8px auto}
     @media(min-width:900px){
-      .combat #fan .playing{width:170px;height:280px;font-size:1rem}
+      .combat #fan .playing{width:196px;height:340px;font-size:1rem}
       .combat #fan .playing+.playing{margin-left:-18px}
     }
     @media(max-width:420px){
-      .combat #fan .playing{width:19.5vw;height:44vw}
+      .combat #fan .playing{width:clamp(110px,40vw,170px);height:clamp(185px,80vw,280px)}
       .combat #fan .playing+.playing{margin-left:-8px}
       .combat #fan .playing strong{font-size:.72rem}
       .combat #fan .playing>span:not(.sigil){font-size:.64rem}
@@ -292,7 +292,7 @@
     .combat #fan .sigil>svg{width:75%;height:auto}
     @media(max-height:700px) and (orientation:portrait){
       .combat #tabletop{min-height:46vh}
-      .combat #fan .playing{height:40vw}
+      .combat #fan .playing{height:clamp(180px,40vw,280px)}
       .combat #backs{display:none}
     }
     @media(orientation:landscape) and (max-height:520px){
@@ -300,7 +300,7 @@
       .combat #cardsControls.handActive .game-actions{flex-direction:column;margin-top:0}
       .combat #cardsControls.handActive .game-actions button{min-width:100%;padding:10px 4px}
       .combat #tabletop{min-height:0;padding:4px}
-      .combat #fan .playing{width:clamp(78px,16vw,130px);height:clamp(140px,52vh,210px)}
+      .combat #fan .playing{width:clamp(118px,26vw,196px);height:clamp(224px,52vw,340px)}
       .combat #fan .playing+.playing{margin-left:-12px}
       .combat #gameWebTitle{display:none}
       .combat .game-top{float:right}
@@ -712,9 +712,9 @@
       const btn=document.createElement("button"), name=document.createElement("span"), stats=document.createElement("strong");
       btn.className="playing rarity-"+card.rarity;
       const offset=i-(hand.length-1)/2;
-      btn.setAttribute("style","--tilt:"+(offset*6)+"deg;--drop:"+(offset*offset*4)+"px;--delay:"+(i*45)+"ms");
+      btn.setAttribute("style","--tilt:"+(offset*9)+"deg;--drop:"+(offset*offset*6)+"px;--delay:"+(i*45)+"ms");
       name.textContent=displayName(card);
-      stats.textContent=card.attack+" / "+card.defense;
+      stats.textContent="A:"+card.attack+" D:"+card.defense;
       btn.setAttribute("aria-label",card.name+", ataque "+card.attack+", defensa "+card.defense+", "+card.power);
       btn.append(miniature(card),name,stats);
       btn.disabled=sentSlot>=0;
