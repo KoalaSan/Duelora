@@ -71,3 +71,6 @@ Mano en dos filas en móviles verticales y una en horizontal con espacio suficie
 
 ## 0.12.0 · Flujo de partida
 Registro visual de las últimas jugadas, vibración táctil al elegir y lanzar cartas y resumen de victoria o empate. Escape cierra la ficha ampliada y la mesa conserva las áreas táctiles de selección. La mano de combate pasa a ser un abanico estilo póker con cinco cartas más grandes, arte plano sin degradados, texto visible de A/D en cada carta y espaldas del rival más grandes que siguen ocultas hasta que ambos jueguen. Se puede elegir carta individualmente y lanzarla con toque o deslizamiento; en Mazos se lanza la carta seleccionada del mazo y el modo Al azar conserva una única carta.
+
+## 0.12.1 · Reconexión
+Recuperación tras restaurar la página o perder la respuesta del servidor, descarte de conexiones antiguas y bloqueo de lanzamientos sin conexión. 15 pruebas web y 16 Python correctas. Pendiente prueba física.

@@ -63,7 +63,9 @@ function createClient() {
       return [];
     },
   };
-  const window = { addEventListener() {}, setInterval() {}, setTimeout() {} };
+  const window = new Element();
+  window.setInterval=fn=>window.tick=fn;
+  window.setTimeout=fn=>window.retry=fn;
   const context = {
     document,
     window,
@@ -78,7 +80,7 @@ function createClient() {
     Math,
   };
   vm.runInNewContext(clientSource, context);
-  return { elements, storage };
+  return { elements, storage, window };
 }
 
 test("guest joins the host and sends only a selected cell", () => {
@@ -389,4 +391,44 @@ test("Prisma editions, favorites and rarity work across the full card viewer",()
   assert.match(e.get("fullCard").children[5].textContent,/13824/);
   e.get("prevFace").dispatch("click");
   assert.equal(e.get("fullCard").children[1].textContent,"Carta 0");
+});
+
+test("restoring a cached page resumes the same player and ignores stale sockets",()=>{
+  const {elements,window}=createClient();
+  elements.get("name").value="Ada";
+  elements.get("joinButton").dispatch("click");
+  const old=FakeWebSocket.instances.at(-1);
+  old.open();
+  old.receive({type:"welcome",id:"a",profileToken:"token"});
+  window.dispatch("pagehide");
+  window.dispatch("pageshow");
+  const fresh=FakeWebSocket.instances.at(-1);
+  assert.notEqual(fresh,old);
+  fresh.open();
+  assert.equal(fresh.sent[0].profileToken,"token");
+  old.receive({type:"pong",clientTime:0});
+  assert.ok(!elements.get("connection").textContent.includes("ms"));
+  fresh.close();
+  const retry=window.retry;
+  window.dispatch("online");
+  const current=FakeWebSocket.instances.at(-1);
+  retry();
+  assert.equal(FakeWebSocket.instances.at(-1),current);
+});
+
+test("disconnection keeps the unsent card visible",()=>{
+  const {elements:e}=createClient();
+  e.get("name").value="Ada";
+  e.get("joinButton").dispatch("click");
+  const ws=FakeWebSocket.instances.at(-1);
+  ws.open();
+  ws.receive({type:"welcome",id:"a"});
+  ws.receive({type:"state",players:[{id:"a",name:"Ada",avatar:0,online:true,symbol:"X"}],game:{
+    type:"cards",started:true,round:1,rounds:5,drawn:[true,false],thrown:[false,false]}});
+  ws.receive({type:"private_card",round:1,card:{name:"Sol",rarity:"rara",attack:1,defense:2,power:"doble"}});
+  ws.receive({type:"state",players:[{id:"a",name:"Ada",avatar:0,online:true,symbol:"X"}],game:{type:"cards",started:true,round:1,rounds:5,drawn:[true,false],thrown:[false,false]}});
+  ws.close();
+  e.get("throwButton").dispatch("click");
+  assert.match(e.get("notice").textContent,/conexión/);
+  assert.ok(!e.get("myCard").classes.has("hidden"));
 });

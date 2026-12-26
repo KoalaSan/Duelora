@@ -329,7 +329,7 @@
     <button id="toDecks">Mazos</button><button id="toBattle">Batalla</button><button id="toPacks">Sobres</button>
   </nav>
   <section class="card hidden" id="room">
-    <div class="status"><span class="dot" id="connectionDot"></span><span id="connection">Conectando…</span></div>
+    <div class="status"><span class="dot" id="connectionDot"></span><span id="connection" role="status">Conectando…</span></div>
     <input id="invite" class="hidden" readonly aria-label="Enlace para tu rival">
     <div class="roster" id="roster" aria-live="polite"></div>
   </section>
@@ -472,6 +472,7 @@
   $("island").setAttribute("style","background-image:url(/duel.png?key=" +
     encodeURIComponent(new URLSearchParams(location.search).get("key") || "") + ")");
   let avatar = 0, socket, playerId = "", state, sequence = 0, reconnectDelay = 700, intentionalClose = false;
+  let sessionName="", generation=0, lastReply=0, synced=false;
   let privateCard = null, activeRound = 0, installedPacks = [], shownPackLimit = 30;
   let battleEvents = [], lastBattleNotice = "";
   function haptic(pattern){
@@ -748,20 +749,26 @@
   function launchCard(){
     const game=state?.game;
     if(!game || game.paused || game.roundComplete || !privateCard || $("throwButton").disabled) return;
+    if(!synced || socket?.readyState!==WebSocket.OPEN || Date.now()-lastReply>15000){
+      $("notice").textContent="Espera a recuperar la conexión para lanzar.";
+      return;
+    }
+    if(game.handMode && (selectedSlot<0 || sentSlot>=0)) return;
+    const move=game.handMode ? {type:"throw",slot:selectedSlot,round:game.round,match:game.match} : {type:"throw"};
+    try { send(move); } catch (_) { connect(sessionName); return; }
     haptic([18,35,28]);
     addBattleLog("Lanzada: "+displayName(privateCard));
     $("zoomBattle").classList.add("hidden");
     if(game.handMode){
-      if(selectedSlot<0 || sentSlot>=0) return;
       sentSlot=selectedSlot;
       toss($("fan").children[selectedSlot]);
       $("fan").children[selectedSlot].classList.add("hidden");
       $("chosen").textContent="Carta lanzada · Esperando al rival";
-      send({type:"throw",slot:selectedSlot,round:game.round,match:game.match});
+
     }else{
       toss($("myCard"));
       $("myCard").classList.add("hidden");
-      send({type:"throw"});
+
     }
     $("throwButton").disabled=true;
   }
@@ -829,18 +836,28 @@
   } catch (_) {}
   if(secret && $("name").value && window.navigator?.userAgent?.includes("DueloraApp/1")) enterRoom();
   function connect(name) {
+    sessionName=name;
+    const attempt=++generation;
+    synced=false;
+    lastReply=Date.now();
+    const previous=socket;
+    socket=null;
+    if(previous) previous.close();
     const key = new URLSearchParams(location.search).get("key") || "";
     const url = "ws://" + location.host + "/ws?key=" + encodeURIComponent(key);
     try { socket = new WebSocket(url); } catch (_) { reconnect(name); return; }
     socket.addEventListener("open", () => {
-      reconnectDelay = 700;
+      if(attempt!==generation) return;
       $("connection").textContent = "Conectado · uniéndose a la sala";
       send({type: "join", name, avatar, id: playerId, profileToken, ...(secret?{host:secret}:{})});
     });
     socket.addEventListener("message", event => {
+      if(attempt!==generation) return;
+      lastReply=Date.now();
       let message;
       try { message = JSON.parse(event.data); } catch (_) { return; }
       if (message.type === "welcome") {
+        reconnectDelay=700;
         isHost=!!message.host;
         if(isHost && location.hostname!=="127.0.0.1"){
           $("invite").value=location.origin+"/?key="+encodeURIComponent(message.room);
@@ -855,6 +872,7 @@
         requestCollection(0);
         send({type: "list_decks"});
       } else if (message.type === "state") {
+        synced=true;
         state = message;
         render();
       } else if(message.type==="private_hand"){
@@ -926,14 +944,17 @@
         $("connection").textContent = "Conectado · " + ms + " ms";
       }
     });
-    socket.addEventListener("close", () => { if (!intentionalClose) reconnect(name); });
-    socket.addEventListener("error", () => { $("connection").textContent = "Conexión interrumpida"; });
+    socket.addEventListener("close", () => { if (attempt===generation && !intentionalClose) reconnect(name); });
+    socket.addEventListener("error", () => { if(attempt===generation) $("connection").textContent = "Conexión interrumpida"; });
   }
   function reconnect(name) {
+    const ticket=++generation;
+    synced=false;
+    socket=null;
     $("connectionDot").classList.remove("live");
     $("connection").textContent = "Sin conexión · intentando reconectar…";
     window.setTimeout(() => {
-      if (!intentionalClose) {
+      if (!intentionalClose && ticket===generation) {
         reconnectDelay = Math.min(7000, reconnectDelay * 1.7);
         connect(name);
       }
@@ -1325,7 +1346,19 @@
       event.target.value = "";
     }
   }
-  window.setInterval(() => send({type: "ping"}), 3000);
+  function checkConnection(){
+    if(!sessionName || intentionalClose) return;
+    if(!socket || Date.now()-lastReply>15000) connect(sessionName);
+    else send({type:"ping"});
+  }
+  window.setInterval(()=>{if(socket) checkConnection();},3000);
+  window.addEventListener("online",checkConnection);
+  window.addEventListener("pageshow",()=>{
+    if(intentionalClose && sessionName){
+      intentionalClose=false;
+      connect(sessionName);
+    }
+  });
   function render() {
     if (!state) return;
     $("connectionDot").classList.add("live");
@@ -1520,7 +1553,7 @@
       $("viewer").classList.add("hidden");
     }
   });
-  window.addEventListener("pagehide", () => { intentionalClose = true; if (socket) socket.close(); });
+  window.addEventListener("pagehide", () => { intentionalClose = true; synced=false; ++generation; if (socket) socket.close(); });
 })();
 </script>
 </body>
